@@ -3082,8 +3082,8 @@ def init_db():
                 conn.execute(sqlalchemy.text('ALTER TABLE reel ADD COLUMN invoice_date DATE'))
                 conn.commit()
 
-        # Check if admin user exists
-        admin = User.query.filter_by(username='admin').first()
+        # Check if any admin user exists (by role, not username)
+        admin = User.query.filter_by(role='admin').first()
         if not admin:
             # Create default admin user
             admin = User(
@@ -3094,20 +3094,30 @@ def init_db():
             )
             admin.set_password('admin123')
             db.session.add(admin)
+            db.session.commit()
 
-            # Create sample material types from Excel sheet
+            print("\n" + "="*60)
+            print("Default admin user created!")
+            print("="*60)
+            print("Default admin login:")
+            print("  Username: admin")
+            print("  Password: admin123")
+            print("="*60)
+            print("\nPLEASE CHANGE THE ADMIN PASSWORD AFTER FIRST LOGIN!")
+            print("="*60 + "\n")
+
+        # Seed default data only if tables are empty
+        if MaterialType.query.count() == 0:
             material_types_data = [
                 {'name': 'Kraft Liner', 'description': 'Kraft Liner Board materials'},
                 {'name': 'White Kraft', 'description': 'White Kraft materials'},
                 {'name': 'Flutting', 'description': 'Flutting materials'},
                 {'name': 'Test Liner', 'description': 'Test Liner materials'}
             ]
-
             for mt_data in material_types_data:
-                material_type = MaterialType(**mt_data)
-                db.session.add(material_type)
+                db.session.add(MaterialType(**mt_data))
 
-            # Create vendors from Excel sheet
+        if Vendor.query.count() == 0:
             vendors_data = [
                 {'name': 'VLB', 'description': 'VLB Vendor'},
                 {'name': 'VAREL', 'description': 'VAREL Vendor'},
@@ -3128,43 +3138,28 @@ def init_db():
                 {'name': 'JUJA', 'description': 'JUJA Vendor'},
                 {'name': 'PPM', 'description': 'PPM Vendor'}
             ]
-
             for vendor_data in vendors_data:
-                vendor = Vendor(**vendor_data)
-                db.session.add(vendor)
+                db.session.add(Vendor(**vendor_data))
 
-            # Create sample machines (kept for compatibility)
+        if Machine.query.count() == 0:
             machines_data = [
                 {'name': 'Line 1', 'line_number': 'L1', 'capacity': 1000.0, 'description': 'Production Line 1'},
                 {'name': 'Line 2', 'line_number': 'L2', 'capacity': 1200.0, 'description': 'Production Line 2'},
                 {'name': 'Line 3', 'line_number': 'L3', 'capacity': 800.0, 'description': 'Production Line 3'}
             ]
-
             for mach_data in machines_data:
-                machine = Machine(**mach_data)
-                db.session.add(machine)
+                db.session.add(Machine(**mach_data))
 
-            # Create GSM grades from Excel sheet
+        if GSMGrade.query.count() == 0:
             gsm_values = [110, 115, 120, 125, 130, 135, 150, 160, 165, 175, 225]
             for gsm in gsm_values:
-                grade = GSMGrade(
+                db.session.add(GSMGrade(
                     name=f'{gsm} GSM',
                     gsm_value=float(gsm),
                     description=f'{gsm} GSM Grade'
-                )
-                db.session.add(grade)
+                ))
 
-            db.session.commit()
-
-            print("\n" + "="*60)
-            print("Database initialized with default data!")
-            print("="*60)
-            print("Default admin login:")
-            print("  Username: admin")
-            print("  Password: admin123")
-            print("="*60)
-            print("\nPLEASE CHANGE THE ADMIN PASSWORD AFTER FIRST LOGIN!")
-            print("="*60 + "\n")
+        db.session.commit()
 
 
 # ============================================================================

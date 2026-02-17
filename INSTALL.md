@@ -31,17 +31,23 @@ You should see something like `Python 3.12.x`.
 
 ---
 
-## Step 2: Copy the Application Files
+## Step 2: Download and Extract the Application Files
 
-1. Copy the entire `quickpack-inventory-system` folder to a local hard drive, for example:
+1. Create a folder called `Inventory Management Reel Stock` on the E: drive:
+   ```
+   E:\Inventory Management Reel Stock
+   ```
+2. Download the ZIP file from the GitHub repository (click **Code > Download ZIP**)
+3. Extract the ZIP file into the `Inventory Management Reel Stock` folder
 
+The application files will be located at:
 ```
-D:\quickpack-inventory-system
+E:\Inventory Management Reel Stock\quickpack-inventory-system-main
 ```
 
-The folder should contain these key files:
+This folder should contain these key files:
 ```
-quickpack-inventory-system/
+quickpack-inventory-system-main/
     app.py                 (main application)
     wsgi.py                (production server)
     requirements.txt       (Python dependencies)
@@ -60,10 +66,16 @@ quickpack-inventory-system/
 2. Navigate to the application folder:
 
 ```
-cd D:\quickpack-inventory-system
+cd /d "E:\Inventory Management Reel Stock\quickpack-inventory-system-main"
 ```
 
-3. Install all required packages:
+3. Upgrade pip to the latest version:
+
+```
+python -m pip install --upgrade pip
+```
+
+4. Install all required packages:
 
 ```
 pip install -r requirements.txt
@@ -73,18 +85,41 @@ Wait for all packages to install. You should see "Successfully installed ..." me
 
 ---
 
-## Step 4: Configure the Application
+## Step 4: Create and Configure the .env File
 
-1. Open the `.env` file in Notepad (it may be hidden - enable "Show hidden files" in File Explorer)
-2. **Change the SECRET_KEY** to a unique random value. You can generate one by running:
+The `.env` file is not included in the GitHub download and must be created manually.
+
+1. Open **Notepad**
+2. Paste the following content:
+
+```
+# Quickpack Inventory System - Environment Configuration
+
+# Secret key for session signing (CHANGE THIS to a unique random value)
+SECRET_KEY=REPLACE_THIS
+
+# Debug mode (set to 'true' only for development)
+FLASK_DEBUG=false
+
+# Server settings (used by wsgi.py)
+HOST=0.0.0.0
+PORT=5000
+THREADS=4
+```
+
+3. **Generate a SECRET_KEY** by opening Command Prompt and running:
 
 ```
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-3. Copy the output and replace the existing SECRET_KEY value in `.env`
-4. Ensure `FLASK_DEBUG=false` (it should already be set)
-5. Save and close the file
+4. Copy the output and replace `REPLACE_THIS` in Notepad with it
+5. Save the file as `.env` in the application folder:
+   - Click **File > Save As**
+   - Navigate to `E:\Inventory Management Reel Stock\quickpack-inventory-system-main`
+   - In **"Save as type"**, select **All Files (*.*)**
+   - In **"File name"**, type `.env` (including the dot)
+   - Click **Save**
 
 ---
 
@@ -93,7 +128,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 1. In Command Prompt, navigate to the app folder:
 
 ```
-cd D:\quickpack-inventory-system
+cd /d "E:\Inventory Management Reel Stock\quickpack-inventory-system-main"
 ```
 
 2. Start the server:
@@ -181,11 +216,11 @@ This ensures the inventory system starts automatically when the machine boots up
 5. **Action:** Select **"Start a program"**, click **Next**
 6. **Program/script:** Browse to and select:
    ```
-   D:\quickpack-inventory-system\start_server.bat
+   E:\Inventory Management Reel Stock\quickpack-inventory-system-main\start_server.bat
    ```
 7. **Start in:** Enter:
    ```
-   D:\quickpack-inventory-system
+   E:\Inventory Management Reel Stock\quickpack-inventory-system-main
    ```
 8. Click **Next**, then **Finish**
 
@@ -205,7 +240,7 @@ This ensures the inventory system starts automatically when the machine boots up
 
 1. Press **Win + R** and type `shell:startup`, press Enter
 2. Right-click in the folder > **New > Shortcut**
-3. Browse to `D:\quickpack-inventory-system\start_server.bat`
+3. Browse to `E:\Inventory Management Reel Stock\quickpack-inventory-system-main\start_server.bat`
 4. Name it "Quickpack Inventory System"
 5. Click Finish
 
@@ -234,7 +269,7 @@ This ensures the inventory system starts automatically when the machine boots up
 
 The database file is stored at:
 ```
-D:\quickpack-inventory-system\instance\inventory.db
+E:\Inventory Management Reel Stock\quickpack-inventory-system-main\instance\inventory.db
 ```
 
 ### Manual Backup
@@ -242,7 +277,7 @@ D:\quickpack-inventory-system\instance\inventory.db
 Copy the `inventory.db` file to a safe location:
 
 ```
-copy "D:\quickpack-inventory-system\instance\inventory.db" "D:\Backups\inventory_%date:~-4%-%date:~4,2%-%date:~7,2%.db"
+copy "E:\Inventory Management Reel Stock\quickpack-inventory-system-main\instance\inventory.db" "E:\Backups\inventory_%date:~-4%-%date:~4,2%-%date:~7,2%.db"
 ```
 
 ### Automated Daily Backup (Recommended)
@@ -251,8 +286,8 @@ copy "D:\quickpack-inventory-system\instance\inventory.db" "D:\Backups\inventory
 
 ```batch
 @echo off
-set BACKUP_DIR=D:\Backups\QuickpackDB
-set DB_FILE=D:\quickpack-inventory-system\instance\inventory.db
+set BACKUP_DIR=E:\Backups\QuickpackDB
+set DB_FILE=E:\Inventory Management Reel Stock\quickpack-inventory-system-main\instance\inventory.db
 
 if not exist "%BACKUP_DIR%" mkdir "%BACKUP_DIR%"
 
@@ -265,7 +300,7 @@ forfiles /p "%BACKUP_DIR%" /m "inventory_*.db" /d -30 /c "cmd /c del @path" >nul
 echo Backup completed: %BACKUP_DIR%\inventory_%DATESTAMP%.db
 ```
 
-2. Save it to `D:\quickpack-inventory-system\backup_database.bat`
+2. Save it to `E:\Inventory Management Reel Stock\quickpack-inventory-system-main\backup_database.bat`
 3. Add it as a scheduled task (same steps as Step 7, but set trigger to **Daily** at a time like 11:00 PM)
 
 ---
@@ -292,7 +327,7 @@ echo Backup completed: %BACKUP_DIR%\inventory_%DATESTAMP%.db
 If you are locked out, you can reset the admin password from Command Prompt:
 
 ```
-cd D:\quickpack-inventory-system
+cd /d "E:\Inventory Management Reel Stock\quickpack-inventory-system-main"
 python -c "
 from app import app, db, User
 with app.app_context():
@@ -318,14 +353,14 @@ When you receive an updated version of the application:
 1. **Stop the server** (press CTRL+C in the server window, or end the task in Task Scheduler)
 2. **Backup the database:**
    ```
-   copy "D:\quickpack-inventory-system\instance\inventory.db" "D:\quickpack-inventory-system\instance\inventory.db.backup"
+   copy "E:\Inventory Management Reel Stock\quickpack-inventory-system-main\instance\inventory.db" "E:\Inventory Management Reel Stock\quickpack-inventory-system-main\instance\inventory.db.backup"
    ```
 3. **Replace the application files** (copy new files over the old ones). **Do NOT replace:**
    - `instance\inventory.db` (your data)
    - `.env` (your configuration)
 4. **Install any new dependencies:**
    ```
-   cd D:\quickpack-inventory-system
+   cd /d "E:\Inventory Management Reel Stock\quickpack-inventory-system-main"
    pip install -r requirements.txt
    ```
 5. **Restart the server** (run `start_server.bat` or restart the scheduled task)
