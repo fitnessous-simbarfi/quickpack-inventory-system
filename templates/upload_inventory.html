@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Inventory - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-upload"></i> Upload Inventory from Excel</h2>
+        <p class="text-muted">Bulk upload reels using an Excel template</p>
+        <hr>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-file-earmark-excel"></i> Upload Excel File
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('upload_excel_inventory') }}" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="excel_file" class="form-label">
+                            Select Excel File (.xlsx) <span class="text-danger">*</span>
+                        </label>
+                        <input type="file" class="form-control" id="excel_file" name="excel_file"
+                               accept=".xlsx,.xls" required>
+                        <div class="form-text">File must be in .xlsx format following the template structure.</div>
+                    </div>
+
+                    <div class="card bg-light mb-3">
+                        <div class="card-header py-2">
+                            <i class="bi bi-calendar-range"></i> Date Range <small class="text-muted">(Stock Sheet format only)</small>
+                        </div>
+                        <div class="card-body py-2">
+                            <p class="small text-muted mb-2">For stock sheet uploads, reels will be randomly assigned dates within this range. Leave blank to use today's date.</p>
+                            <div class="row">
+                                <div class="col-6">
+                                    <label for="date_from" class="form-label small">From</label>
+                                    <input type="date" class="form-control form-control-sm" id="date_from" name="date_from">
+                                </div>
+                                <div class="col-6">
+                                    <label for="date_to" class="form-label small">To</label>
+                                    <input type="date" class="form-control form-control-sm" id="date_to" name="date_to">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('reels') }}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-upload"></i> Upload & Process
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card bg-light mb-3">
+            <div class="card-header">
+                <i class="bi bi-download"></i> Download Template
+            </div>
+            <div class="card-body">
+                <p class="small">Download the Excel template with the correct column headers and reference data.</p>
+                <a href="{{ url_for('download_excel_template') }}" class="btn btn-success d-block">
+                    <i class="bi bi-file-earmark-excel"></i> Download Template
+                </a>
+            </div>
+        </div>
+
+        <div class="card bg-light mb-3">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> Supported Formats
+            </div>
+            <div class="card-body">
+                <h6><i class="bi bi-table"></i> Format 1: Row-per-Reel</h6>
+                <p class="small text-muted mb-2">Each row is one reel with all details.</p>
+                <ul class="small">
+                    <li>Paper Type</li>
+                    <li>Paper Grade (GSM)</li>
+                    <li>Vendor</li>
+                    <li>Reel Width (mm)</li>
+                    <li>Reel ID Number (unique)</li>
+                    <li>Reel Weight (kg)</li>
+                    <li>Date Received (YYYY-MM-DD)</li>
+                    <li>To Client/Production (optional)</li>
+                </ul>
+
+                <hr>
+
+                <h6><i class="bi bi-grid-3x3"></i> Format 2: Daily Stock Sheet</h6>
+                <p class="small text-muted mb-2">Pivot-style sheet with Material Types, GSM, and Vendors as column headers, Reel Widths as rows, and weights in body cells.</p>
+                <ul class="small">
+                    <li>Row 1: Title</li>
+                    <li>Row 2: Material Type headings (merged)</li>
+                    <li>Row 3: GSM values</li>
+                    <li>Row 4: Vendor names</li>
+                    <li>Column A: Reel Widths</li>
+                    <li>Body: Weight values (kg)</li>
+                </ul>
+                <p class="small text-muted">Reel IDs are auto-generated as BULK-00001, BULK-00002, etc. Use the date range fields to spread reels across multiple dates, or leave blank to use today.</p>
+
+                <div class="alert alert-info mt-3 mb-0">
+                    <small><strong>Auto-Detect:</strong> The system automatically detects which format you are uploading.</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="card bg-light">
+            <div class="card-header">
+                <i class="bi bi-exclamation-triangle"></i> Important
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning mb-0">
+                    <small><strong>Note:</strong> Vendor names, Paper Types, and GSM values must match exactly what is in the system. Download the template to see valid reference data.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

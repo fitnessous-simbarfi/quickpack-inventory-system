@@ -1,0 +1,7 @@
+{
+  "typeCheckingMode": "basic",
+  "reportCallIssue": "none",
+  "reportAttributeAccessIssue": "none",
+  "reportOptionalMemberAccess": "none",
+  "reportArgumentType": "none"
+}

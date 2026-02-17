@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}Vendor Report - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-building"></i> Vendor Reel Report</h2>
+        <p class="text-muted">View reel breakdown by vendor with material type, GSM, and width details</p>
+        <hr>
+    </div>
+</div>
+
+<!-- Filter Form Section -->
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('vendor_report') }}" class="row g-3">
+                    <div class="col-md-3">
+                        <label for="vendor_id" class="form-label">
+                            <i class="bi bi-building"></i> Vendor <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="vendor_id" name="vendor_id" required>
+                            <option value="">-- Select Vendor --</option>
+                            {% for v in vendors %}
+                            <option value="{{ v.id }}"
+                                    {% if vendor_id == v.id|string %}selected{% endif %}>
+                                {{ v.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="date_from" class="form-label">
+                            <i class="bi bi-calendar"></i> Date From
+                        </label>
+                        <input type="date" class="form-control" id="date_from" name="date_from"
+                               value="{{ date_from or '' }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="date_to" class="form-label">
+                            <i class="bi bi-calendar"></i> Date To
+                        </label>
+                        <input type="date" class="form-control" id="date_to" name="date_to"
+                               value="{{ date_to or '' }}">
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-search"></i> Generate Report
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Cards (shown when report is generated) -->
+{% if vendor and report_data %}
+<div class="row mb-3">
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h6>Vendor</h6>
+                <h2>{{ vendor.name }}</h2>
+                <small>
+                    {% if date_from and date_to %}
+                    {{ date_from }} to {{ date_to }}
+                    {% elif date_from %}
+                    From {{ date_from }}
+                    {% elif date_to %}
+                    Up to {{ date_to }}
+                    {% else %}
+                    All Time
+                    {% endif %}
+                </small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <h6>Total Weight</h6>
+                <h2>{{ "%.2f"|format(grand_total_weight) }} kg</h2>
+                <small>Initial weight of all reels</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <h6>Total Reels</h6>
+                <h2>{{ reel_count }}</h2>
+                <small>Reels received</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hierarchical Report Data -->
+<div class="row">
+    <div class="col-12">
+        {% for material in report_data %}
+        <div class="card mb-3">
+            <div class="card-header bg-primary text-white">
+                <div class="row">
+                    <div class="col-md-8">
+                        <h5 class="mb-0">
+                            <i class="bi bi-box"></i> {{ material.material_type }}
+                            <span class="badge bg-light text-dark">{{ material.material_reel_count }} reels</span>
+                        </h5>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        <h5 class="mb-0">
+                            Total: {{ "%.2f"|format(material.material_total) }} kg
+                            <span class="badge bg-light text-dark">
+                                {{ "%.1f"|format((material.material_total / grand_total_weight * 100) if grand_total_weight > 0 else 0) }}%
+                            </span>
+                        </h5>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body">
+                {% for gsm_data in material.gsm_breakdowns %}
+                <div class="mb-3">
+                    <div class="row bg-light p-2 mb-2 rounded">
+                        <div class="col-md-6">
+                            <strong><i class="bi bi-star"></i> GSM {{ gsm_data.gsm|int }}</strong>
+                            <span class="badge bg-secondary">{{ gsm_data.gsm_reel_count }} reels</span>
+                        </div>
+                        <div class="col-md-6 text-end">
+                            <strong>GSM Total: {{ "%.2f"|format(gsm_data.gsm_total) }} kg</strong>
+                            <span class="badge bg-secondary">
+                                {{ "%.1f"|format((gsm_data.gsm_total / material.material_total * 100) if material.material_total > 0 else 0) }}%
+                            </span>
+                        </div>
+                    </div>
+
+                    <table class="table table-sm table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th width="40%"><i class="bi bi-rulers"></i> Reel Width (mm)</th>
+                                <th width="30%" class="text-end">Reels</th>
+                                <th width="30%" class="text-end">Weight (kg)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reel in gsm_data.reel_widths %}
+                            <tr>
+                                <td>{{ reel.reel_width|int }} mm</td>
+                                <td class="text-end">{{ reel.reel_count }}</td>
+                                <td class="text-end">{{ "%.2f"|format(reel.total_weight) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <td><strong>GSM Subtotal</strong></td>
+                                <td class="text-end"><strong>{{ gsm_data.gsm_reel_count }}</strong></td>
+                                <td class="text-end"><strong>{{ "%.2f"|format(gsm_data.gsm_total) }} kg</strong></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                {% if not loop.last %}<hr>{% endif %}
+                {% endfor %}
+
+                <div class="row mt-3 pt-3 border-top border-primary">
+                    <div class="col-12 text-end">
+                        <h5 class="text-primary mb-0">
+                            <strong>{{ material.material_type }} Total: {{ material.material_reel_count }} reels / {{ "%.2f"|format(material.material_total) }} kg</strong>
+                        </h5>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- Grand Total Summary -->
+        <div class="card border-success">
+            <div class="card-body bg-light">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h4 class="mb-0"><i class="bi bi-check-circle text-success"></i> Report Summary</h4>
+                        <small class="text-muted">{{ report_data|length }} material type(s) found</small>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <h4 class="text-success mb-0">
+                            <strong>Grand Total: {{ reel_count }} reels / {{ "%.2f"|format(grand_total_weight) }} kg</strong>
+                        </h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif vendor %}
+<div class="row">
+    <div class="col-12">
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle"></i>
+            <strong>No reels found</strong> for vendor "{{ vendor.name }}"
+            {% if date_from or date_to %}
+            with the specified date range
+            {% if date_from %}<strong>from {{ date_from }}</strong>{% endif %}
+            {% if date_to %}<strong>to {{ date_to }}</strong>{% endif %}.
+            {% else %}
+            in the system.
+            {% endif %}
+        </div>
+        <div class="card">
+            <div class="card-body text-center">
+                <p class="mb-3">Try adjusting your filters or add reels for this vendor.</p>
+                <a href="{{ url_for('add_reel') }}" class="btn btn-success">
+                    <i class="bi bi-plus-circle"></i> Add New Reel
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% else %}
+<div class="row">
+    <div class="col-12">
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i>
+            <strong>Please select a vendor</strong> from the dropdown above to generate the report.
+        </div>
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">About Vendor Reports</h5>
+                <p class="card-text">This report provides a detailed breakdown of reels by vendor, showing:</p>
+                <ul>
+                    <li><strong>Material Types:</strong> Primary categorization (Kraft Liner, White Kraft, Flutting, Test Liner)</li>
+                    <li><strong>GSM Values:</strong> Grade/weight breakdowns within each material type</li>
+                    <li><strong>Reel Widths:</strong> Specific reel width measurements with reel counts and weights</li>
+                    <li><strong>Totals & Percentages:</strong> Calculated at each level for easy analysis</li>
+                </ul>
+                <p class="mb-0">You can optionally filter by date range to analyze specific time periods.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

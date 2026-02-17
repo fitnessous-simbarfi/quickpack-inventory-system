@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Monthly Report - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-calendar-month"></i> Monthly Reel Report</h2>
+        <p class="text-muted">View aggregated reel data for a specific month</p>
+        <hr>
+    </div>
+</div>
+
+<!-- Month Selection -->
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('monthly_report') }}" class="row g-3">
+                    <div class="col-md-3">
+                        <label for="report_year" class="form-label">Year</label>
+                        <select class="form-select" id="report_year" name="report_year" required>
+                            {% for year in range(2020, 2031) %}
+                            <option value="{{ year }}" {% if report_year == year %}selected{% endif %}>{{ year }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="report_month" class="form-label">Month</label>
+                        <select class="form-select" id="report_month" name="report_month" required>
+                            {% for month in range(1, 13) %}
+                            <option value="{{ month }}" {% if report_month == month %}selected{% endif %}>
+                                {{ ['January', 'February', 'March', 'April', 'May', 'June',
+                                    'July', 'August', 'September', 'October', 'November', 'December'][month-1] }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-search"></i> Generate Report
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if report_year and report_month and (reels_received_count > 0 or total_weight_consumed > 0) %}
+<!-- Summary Cards -->
+<div class="row mb-3">
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <h6>Reels Received</h6>
+                <h2>{{ reels_received_count }}</h2>
+                <small>
+                    {{ ['January', 'February', 'March', 'April', 'May', 'June',
+                        'July', 'August', 'September', 'October', 'November', 'December'][report_month-1] }}
+                    {{ report_year }}
+                </small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h6>Weight Received</h6>
+                <h2>{{ "%.2f"|format(total_weight_received) }}</h2>
+                <small>kg total</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <h6>Weight Consumed</h6>
+                <h2>{{ "%.2f"|format(total_weight_consumed) }}</h2>
+                <small>kg used in production</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <h6>Days with Receipts</h6>
+                <h2>{{ daily_data|length }}</h2>
+                <small>receiving days</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Material Type and Vendor Totals -->
+<div class="row mb-3">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-box"></i> Reels by Material Type
+            </div>
+            <div class="card-body">
+                {% if material_type_totals %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Material Type</th>
+                                <th class="text-end">Reels</th>
+                                <th class="text-end">Weight (kg)</th>
+                                <th class="text-end">%</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for name, count, weight in material_type_totals %}
+                            <tr>
+                                <td><strong>{{ name }}</strong></td>
+                                <td class="text-end">{{ count }}</td>
+                                <td class="text-end"><strong>{{ "%.2f"|format(weight) }}</strong></td>
+                                <td class="text-end">
+                                    {{ "%.1f"|format((weight / total_weight_received * 100) if total_weight_received > 0 else 0) }}%
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">No material type data for this month.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-building"></i> Reels by Vendor
+            </div>
+            <div class="card-body">
+                {% if vendor_totals %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Vendor</th>
+                                <th class="text-end">Reels</th>
+                                <th class="text-end">Weight (kg)</th>
+                                <th class="text-end">%</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for name, count, weight in vendor_totals %}
+                            <tr>
+                                <td><strong>{{ name }}</strong></td>
+                                <td class="text-end">{{ count }}</td>
+                                <td class="text-end"><strong>{{ "%.2f"|format(weight) }}</strong></td>
+                                <td class="text-end">
+                                    {{ "%.1f"|format((weight / total_weight_received * 100) if total_weight_received > 0 else 0) }}%
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">No vendor data for this month.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Daily Breakdown -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <i class="bi bi-calendar-week"></i> Daily Breakdown
+            </div>
+            <div class="card-body">
+                {% if daily_data %}
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th class="text-end">Reels Received</th>
+                                <th class="text-end">Weight (kg)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for date, count, weight in daily_data %}
+                            <tr>
+                                <td>{{ date.strftime('%Y-%m-%d') }}</td>
+                                <td class="text-end">{{ count }}</td>
+                                <td class="text-end">{{ "%.2f"|format(weight) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <td><strong>Total</strong></td>
+                                <td class="text-end"><strong>{{ reels_received_count }}</strong></td>
+                                <td class="text-end"><strong>{{ "%.2f"|format(total_weight_received) }} kg</strong></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">No daily data for this month.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif report_year and report_month %}
+<div class="row">
+    <div class="col-12">
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle"></i> No reel data found for
+            {{ ['January', 'February', 'March', 'April', 'May', 'June',
+                'July', 'August', 'September', 'October', 'November', 'December'][report_month-1] }}
+            {{ report_year }}.
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,22 @@
+# Flask - Web framework
+Flask==3.0.0
+
+# Flask-SQLAlchemy - Database ORM
+Flask-SQLAlchemy==3.1.1
+
+# Werkzeug - Password hashing and security utilities
+Werkzeug==3.0.1
+
+# SQLAlchemy - Core database library
+SQLAlchemy==2.0.23
+
+# Python-dotenv - Environment variable management (optional)
+python-dotenv==1.0.0
+# xhtml2pdf - PDF generation
+xhtml2pdf==0.2.14
+
+# Waitress - Production WSGI server (Windows-compatible)
+waitress==3.0.0
+
+# openpyxl - Excel file support
+openpyxl==3.1.5

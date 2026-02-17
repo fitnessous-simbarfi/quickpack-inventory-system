@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Quick Pack Inventory Management</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+            max-width: 900px;
+        }
+        .login-left {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 60px 40px;
+        }
+        .login-right {
+            padding: 60px 40px;
+        }
+        .login-logo {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+        .btn-login {
+            padding: 12px 40px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="row mb-3">
+                    <div class="col-md-8 offset-md-2">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="row justify-content-center">
+            <div class="col-md-10 col-lg-8">
+                <div class="login-card">
+                    <div class="row g-0">
+                        <!-- Left Side - Branding -->
+                        <div class="col-md-5 login-left d-none d-md-flex flex-column justify-content-center align-items-center">
+                            <div class="login-logo">
+                                <i class="bi bi-box-seam"></i>
+                            </div>
+                            <h2 class="mb-3">Quickpack</h2>
+                            <h4 class="mb-4">Inventory System</h4>
+                            <p class="text-center">Professional material tracking and management solution</p>
+                            <div class="mt-4">
+                                <p><i class="bi bi-check-circle me-2"></i> Real-time tracking</p>
+                                <p><i class="bi bi-check-circle me-2"></i> Automated reporting</p>
+                                <p><i class="bi bi-check-circle me-2"></i> Role-based access</p>
+                                <p><i class="bi bi-check-circle me-2"></i> Audit trail</p>
+                            </div>
+                        </div>
+
+                        <!-- Right Side - Login Form -->
+                        <div class="col-md-7 login-right">
+                            <h3 class="mb-4">
+                                <i class="bi bi-person-circle text-primary"></i> Sign In
+                            </h3>
+                            <p class="text-muted mb-4">Enter your credentials to access the system</p>
+
+                            <form method="POST" action="{{ url_for('login') }}">
+                                <div class="mb-4">
+                                    <label for="username" class="form-label">
+                                        <i class="bi bi-person"></i> Username
+                                    </label>
+                                    <input type="text"
+                                           class="form-control form-control-lg"
+                                           id="username"
+                                           name="username"
+                                           placeholder="Enter username"
+                                           required
+                                           autofocus>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="password" class="form-label">
+                                        <i class="bi bi-lock"></i> Password
+                                    </label>
+                                    <input type="password"
+                                           class="form-control form-control-lg"
+                                           id="password"
+                                           name="password"
+                                           placeholder="Enter password"
+                                           required>
+                                </div>
+
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary btn-lg btn-login">
+                                        <i class="bi bi-box-arrow-in-right"></i> Login
+                                    </button>
+                                </div>
+                            </form>
+
+                            <hr class="my-4">
+
+                            <div class="alert alert-info">
+                                <strong><i class="bi bi-info-circle"></i> First Time?</strong><br>
+                                Default login: <code>admin</code> / <code>admin123</code><br>
+                                <small class="text-muted">Please change password after first login</small>
+                            </div>
+
+                            <div class="text-center text-muted mt-4">
+                                <small>&copy; 2026 Quickpack Limited | Version 1.0.0</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

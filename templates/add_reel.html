@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Add Reel - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-plus-circle"></i> Add New Reel</h2>
+        <p class="text-muted">Register a new reel into inventory</p>
+        <hr>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-vinyl"></i> Reel Details
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('add_reel') }}" id="addReelForm">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="date_received" class="form-label">
+                                Date Received <span class="text-danger">*</span>
+                            </label>
+                            <input type="date" class="form-control" id="date_received" name="date_received"
+                                   value="{{ today }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="vendor_id" class="form-label">
+                                Vendor <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="vendor_id" name="vendor_id" required>
+                                <option value="">-- Select Vendor --</option>
+                                {% for v in vendors %}
+                                <option value="{{ v.id }}">{{ v.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="material_type_id" class="form-label">
+                                Paper Type <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="material_type_id" name="material_type_id" required>
+                                <option value="">-- Select Type --</option>
+                                {% for mt in material_types %}
+                                <option value="{{ mt.id }}">{{ mt.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="grade_id" class="form-label">
+                                Paper Grade (GSM) <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="grade_id" name="grade_id" required>
+                                <option value="">-- Select GSM --</option>
+                                {% for g in grades %}
+                                <option value="{{ g.id }}">{{ g.gsm_value|int }} GSM</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="reel_width" class="form-label">
+                                Paper Size / Reel Width (mm) <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="reel_width" name="reel_width" required>
+                                <option value="">-- Select Width --</option>
+                                {% for w in reel_widths %}
+                                <option value="{{ w }}">{{ w }} mm</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="reel_id_number" class="form-label">
+                                Reel ID Number <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="reel_id_number" name="reel_id_number"
+                                   placeholder="Unique reel identifier" required>
+                            <div class="form-text">Must be unique across all reels</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="reel_weight" class="form-label">
+                                Reel Weight (kg) <span class="text-danger">*</span>
+                            </label>
+                            <input type="number" class="form-control" id="reel_weight" name="reel_weight"
+                                   step="0.01" min="0.01" placeholder="Weight in kg" required>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="invoice_number" class="form-label">Invoice Number</label>
+                            <input type="text" class="form-control" id="invoice_number" name="invoice_number"
+                                   placeholder="Invoice number">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="invoice_date" class="form-label">Invoice Date</label>
+                            <input type="date" class="form-control" id="invoice_date" name="invoice_date">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">To Client/Production</label>
+                        <textarea class="form-control" id="notes" name="notes" rows="2"
+                                  placeholder="Optional - specify client or production destination"></textarea>
+                    </div>
+
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <a href="{{ url_for('reels') }}" class="btn btn-secondary me-2">
+                                <i class="bi bi-x-circle"></i> Cancel
+                            </a>
+                            <button type="button" class="btn btn-outline-danger" onclick="clearForm()">
+                                <i class="bi bi-arrow-counterclockwise"></i> Clear
+                            </button>
+                        </div>
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-save"></i> Save Reel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card bg-light mb-3">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> Instructions
+            </div>
+            <div class="card-body">
+                <h6>Required Fields:</h6>
+                <ul class="small">
+                    <li><strong>Date Received</strong> - When the reel arrived</li>
+                    <li><strong>Vendor</strong> - Supplier of the reel</li>
+                    <li><strong>Paper Type</strong> - Material type classification</li>
+                    <li><strong>Paper Grade</strong> - GSM value</li>
+                    <li><strong>Paper Size</strong> - Reel width in mm</li>
+                    <li><strong>Reel ID Number</strong> - Unique tracking ID</li>
+                    <li><strong>Reel Weight</strong> - Weight in kilograms</li>
+                </ul>
+                <div class="alert alert-warning mt-3 mb-0">
+                    <small><strong>Note:</strong> Reel ID Number must be unique. No two reels can share the same ID.</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="card bg-light">
+            <div class="card-header">
+                <i class="bi bi-file-earmark-excel"></i> Bulk Upload
+            </div>
+            <div class="card-body">
+                <p class="small">Upload multiple reels at once using an Excel template.</p>
+                <a href="{{ url_for('download_excel_template') }}" class="btn btn-outline-success btn-sm mb-2 d-block">
+                    <i class="bi bi-download"></i> Download Template
+                </a>
+                <a href="{{ url_for('upload_excel_inventory') }}" class="btn btn-outline-primary btn-sm d-block">
+                    <i class="bi bi-upload"></i> Upload Inventory
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function clearForm() {
+    const form = document.getElementById('addReelForm');
+    form.reset();
+    // Reset selects to default
+    form.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+    // Reset date to today
+    document.getElementById('date_received').value = '{{ today }}';
+}
+</script>
+{% endblock %}

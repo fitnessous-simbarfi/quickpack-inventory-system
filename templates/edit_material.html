@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Material - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-pencil"></i> Edit Material #{{ material.id }}</h2>
+        <p class="text-muted">Modify material details</p>
+        <hr>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-warning text-white">
+                <i class="bi bi-box"></i> Material Form
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('edit_material', material_id=material.id) }}">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">
+                            Material Name <span class="text-danger">*</span>
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               id="name"
+                               name="name"
+                               value="{{ material.name }}"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="unit" class="form-label">
+                            Unit of Measurement <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="unit" name="unit" required>
+                            <option value="kg" {% if material.unit == 'kg' %}selected{% endif %}>Kilograms (kg)</option>
+                            <option value="tons" {% if material.unit == 'tons' %}selected{% endif %}>Tons</option>
+                            <option value="pcs" {% if material.unit == 'pcs' %}selected{% endif %}>Pieces (pcs)</option>
+                            <option value="boxes" {% if material.unit == 'boxes' %}selected{% endif %}>Boxes</option>
+                            <option value="reams" {% if material.unit == 'reams' %}selected{% endif %}>Reams</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control"
+                                  id="description"
+                                  name="description"
+                                  rows="3">{{ material.description or '' }}</textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="is_active"
+                                   name="is_active"
+                                   {% if material.is_active %}checked{% endif %}>
+                            <label class="form-check-label" for="is_active">
+                                Active (Uncheck to archive)
+                            </label>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('materials') }}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="bi bi-save"></i> Update Material
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

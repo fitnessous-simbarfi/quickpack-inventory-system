@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Add Machine - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-plus-circle"></i> Add New Machine/Line</h2>
+        <p class="text-muted">Define a new production line or machine</p>
+        <hr>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-cpu"></i> Machine Form
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('add_machine') }}">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">
+                            Machine/Line Name <span class="text-danger">*</span>
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               id="name"
+                               name="name"
+                               placeholder="e.g., Line 1, Machine A"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="line_number" class="form-label">Line Number</label>
+                        <input type="text"
+                               class="form-control"
+                               id="line_number"
+                               name="line_number"
+                               placeholder="e.g., L1, L2">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="capacity" class="form-label">Capacity (Optional)</label>
+                        <input type="number"
+                               class="form-control"
+                               id="capacity"
+                               name="capacity"
+                               step="0.01"
+                               placeholder="Production capacity">
+                        <small class="form-text text-muted">Optional: Maximum production capacity</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control"
+                                  id="description"
+                                  name="description"
+                                  rows="3"
+                                  placeholder="Optional description..."></textarea>
+                    </div>
+
+                    <hr>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('machines') }}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-save"></i> Save Machine
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

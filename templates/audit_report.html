@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-shield-check"></i> System Audit Log</h2>
+        <p class="text-muted">Complete history of all system changes (Manager/Admin only)</p>
+        <hr>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <form method="GET" action="{{ url_for('audit_report') }}" class="row g-3">
+                    <div class="col-md-2">
+                        <label for="date_from" class="form-label">Date From</label>
+                        <input type="date" class="form-control" id="date_from" name="date_from"
+                               value="{{ request.args.get('date_from', '') }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="date_to" class="form-label">Date To</label>
+                        <input type="date" class="form-control" id="date_to" name="date_to"
+                               value="{{ request.args.get('date_to', '') }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="user_id" class="form-label">User</label>
+                        <select class="form-select" id="user_id" name="user_id">
+                            <option value="">All Users</option>
+                            {% for user in users %}
+                            <option value="{{ user.id }}"
+                                    {% if request.args.get('user_id') == user.id|string %}selected{% endif %}>
+                                {{ user.full_name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="action" class="form-label">Action</label>
+                        <select class="form-select" id="action" name="action">
+                            <option value="">All Actions</option>
+                            <option value="CREATE" {% if request.args.get('action') == 'CREATE' %}selected{% endif %}>CREATE</option>
+                            <option value="UPDATE" {% if request.args.get('action') == 'UPDATE' %}selected{% endif %}>UPDATE</option>
+                            <option value="DELETE" {% if request.args.get('action') == 'DELETE' %}selected{% endif %}>DELETE</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="bi bi-search"></i> Filter
+                        </button>
+                        <a href="{{ url_for('audit_report') }}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Clear
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Audit Log Table -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-warning text-white">
+                <i class="bi bi-list-ul"></i> Audit Trail (Last 500 entries)
+            </div>
+            <div class="card-body">
+                {% if logs %}
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Timestamp</th>
+                                <th>User</th>
+                                <th>Action</th>
+                                <th>Table</th>
+                                <th>Record ID</th>
+                                <th>Description</th>
+                                <th>Changes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in logs %}
+                            <tr>
+                                <td>{{ log.id }}</td>
+                                <td>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                <td>{{ log.user.full_name }}</td>
+                                <td>
+                                    {% if log.action == 'CREATE' %}
+                                    <span class="badge bg-success">CREATE</span>
+                                    {% elif log.action == 'UPDATE' %}
+                                    <span class="badge bg-warning">UPDATE</span>
+                                    {% elif log.action == 'DELETE' %}
+                                    <span class="badge bg-danger">DELETE</span>
+                                    {% endif %}
+                                </td>
+                                <td><code>{{ log.table_name }}</code></td>
+                                <td>{{ log.record_id or '-' }}</td>
+                                <td>{{ log.description or '-' }}</td>
+                                <td>
+                                    {% if log.old_value or log.new_value %}
+                                    <button type="button"
+                                            class="btn btn-sm btn-info btn-view-change"
+                                            data-log-id="{{ log.id }}"
+                                            data-old-value="{{ log.old_value|e if log.old_value else '' }}"
+                                            data-new-value="{{ log.new_value|e if log.new_value else '' }}">
+                                        <i class="bi bi-eye"></i> View
+                                    </button>
+                                    {% else %}
+                                    -
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> No audit logs found.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Shared modal for change details -->
+<div class="modal fade" id="changeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="changeModalTitle">Change Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="oldValueSection" style="display:none;">
+                    <h6>Old Value:</h6>
+                    <pre class="bg-light p-2" id="oldValueContent"></pre>
+                </div>
+                <div id="newValueSection" style="display:none;">
+                    <h6>New Value:</h6>
+                    <pre class="bg-light p-2" id="newValueContent"></pre>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.btn-view-change').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var logId = this.getAttribute('data-log-id');
+        var oldVal = this.getAttribute('data-old-value');
+        var newVal = this.getAttribute('data-new-value');
+
+        document.getElementById('changeModalTitle').textContent = 'Change Details - Log #' + logId;
+
+        var oldSection = document.getElementById('oldValueSection');
+        var newSection = document.getElementById('newValueSection');
+
+        if (oldVal) {
+            document.getElementById('oldValueContent').textContent = oldVal;
+            oldSection.style.display = '';
+        } else {
+            oldSection.style.display = 'none';
+        }
+
+        if (newVal) {
+            document.getElementById('newValueContent').textContent = newVal;
+            newSection.style.display = '';
+        } else {
+            newSection.style.display = 'none';
+        }
+
+        new bootstrap.Modal(document.getElementById('changeModal')).show();
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-file-earmark-text"></i> Reports</h2>
+        <p class="text-muted">Access various system reports</p>
+        <hr>
+    </div>
+</div>
+
+<div class="row">
+    {% if session.role in ['admin', 'manager'] %}
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-primary">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-calendar-day"></i> Daily Report
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">Daily Reel Report</h5>
+                <p class="card-text">View reel activity for any specific date.</p>
+                <ul class="small">
+                    <li>Reels received, sent, returned</li>
+                    <li>Weight received vs consumed</li>
+                    <li>Vendor and material breakdowns</li>
+                    <li>Individual reel details</li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a href="{{ url_for('daily_report') }}" class="btn btn-primary">
+                    <i class="bi bi-bar-chart"></i> View Daily Report
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-success">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-calendar-month"></i> Monthly Report
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">Monthly Aggregate Report</h5>
+                <p class="card-text">View aggregated reel data for any month and year.</p>
+                <ul class="small">
+                    <li>Monthly reel counts and weights</li>
+                    <li>Daily breakdown</li>
+                    <li>Vendor and material totals</li>
+                    <li>Trend analysis</li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a href="{{ url_for('monthly_report') }}" class="btn btn-success">
+                    <i class="bi bi-graph-up"></i> View Monthly Report
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-info">
+            <div class="card-header bg-info text-white">
+                <i class="bi bi-building"></i> Vendor Report
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">Vendor Reel Analysis</h5>
+                <p class="card-text">View reel breakdown by vendor with material, GSM and width details.</p>
+                <ul class="small">
+                    <li>Reel counts and weights per vendor</li>
+                    <li>Material type breakdowns</li>
+                    <li>GSM value grouping</li>
+                    <li>Date range filtering</li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a href="{{ url_for('vendor_report') }}" class="btn btn-info">
+                    <i class="bi bi-pie-chart"></i> View Vendor Report
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-dark">
+            <div class="card-header bg-dark text-white">
+                <i class="bi bi-clipboard-data"></i> Overall Stock Report
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">Current Inventory Totals</h5>
+                <p class="card-text">View the current total of all inventory in stock.</p>
+                <ul class="small">
+                    <li>Total reels and weight in inventory</li>
+                    <li>Breakdown by vendor, type, GSM, width</li>
+                    <li>Filter by Reel Width</li>
+                    <li>Filter by Paper Grade (GSM)</li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a href="{{ url_for('overall_stock_report') }}" class="btn btn-dark">
+                    <i class="bi bi-clipboard-data"></i> View Stock Report
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% if session.role in ['admin', 'manager'] %}
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-warning">
+            <div class="card-header bg-warning text-dark">
+                <i class="bi bi-cpu"></i> Production Report
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">Production Line Report</h5>
+                <p class="card-text">View per-machine reel processing and weight consumption.</p>
+                <ul class="small">
+                    <li>Reels processed per machine</li>
+                    <li>Weight consumed per line</li>
+                    <li>Date range filtering</li>
+                    <li>Machine utilization overview</li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a href="{{ url_for('production_report') }}" class="btn btn-warning">
+                    <i class="bi bi-gear-wide-connected"></i> View Production Report
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if session.role in ['admin', 'manager'] %}
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-secondary">
+            <div class="card-header bg-secondary text-white">
+                <i class="bi bi-shield-check"></i> Audit Log
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">System Audit Trail</h5>
+                <p class="card-text">Complete history of all system changes (Manager/Admin only).</p>
+                <ul class="small">
+                    <li>User activity tracking</li>
+                    <li>Change history</li>
+                    <li>Old/New value comparison</li>
+                    <li>Filter and search</li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a href="{{ url_for('audit_report') }}" class="btn btn-secondary">
+                    <i class="bi bi-list-check"></i> View Audit Log
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

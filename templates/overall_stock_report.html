@@ -1,0 +1,416 @@
+{% extends "base.html" %}
+
+{% block title %}Overall Stock Report - Quickpack Inventory{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stock-table {
+        border-collapse: collapse;
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+
+    .stock-table th,
+    .stock-table td {
+        border: 1px solid #bbb;
+        padding: 4px 8px;
+        text-align: center;
+    }
+
+    .stock-table .mat-header {
+        color: #fff;
+        font-weight: bold;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .stock-table .gsm-header {
+        background-color: #D9E2F3;
+        font-weight: bold;
+        font-size: 0.75rem;
+    }
+
+    .stock-table .vendor-header {
+        background-color: #E2EFDA;
+        font-weight: bold;
+        font-size: 0.72rem;
+    }
+
+    .stock-table .width-cell {
+        background-color: #FFF2CC;
+        font-weight: bold;
+        text-align: center;
+    }
+
+    .stock-table .data-cell {
+        text-align: right;
+        font-size: 0.78rem;
+    }
+
+    .stock-table .total-header {
+        background-color: #333;
+        color: #fff;
+        font-weight: bold;
+    }
+
+    .stock-table .total-cell {
+        background-color: #333;
+        color: #fff;
+        font-weight: bold;
+        text-align: right;
+    }
+
+    .stock-table .row-total {
+        font-weight: bold;
+        text-align: right;
+    }
+
+    .stock-table .corner-cell {
+        background-color: #f0f0f0;
+    }
+
+    .pivot-wrapper {
+        overflow-x: auto;
+        max-width: 100%;
+    }
+
+    /* Change highlighting - stock added (green) */
+    .stock-table .cell-added {
+        background-color: #d4edda !important;
+    }
+
+    .stock-table .cell-added-total {
+        background-color: #1a5a2a !important;
+    }
+
+    .change-val-add {
+        display: block;
+        font-size: 0.6rem;
+        font-weight: bold;
+        color: #28a745;
+    }
+
+    .total-cell .change-val-add {
+        color: #90ee90;
+    }
+
+    .row-total .change-val-add {
+        color: #28a745;
+    }
+
+    /* Change highlighting - stock used (red) */
+    .stock-table .cell-used {
+        background-color: #f8d7da !important;
+    }
+
+    .stock-table .cell-used-total {
+        background-color: #5a1a1a !important;
+    }
+
+    .change-val-used {
+        display: block;
+        font-size: 0.6rem;
+        font-weight: bold;
+        color: #dc3545;
+    }
+
+    .total-cell .change-val-used {
+        color: #ff9999;
+    }
+
+    .row-total .change-val-used {
+        color: #dc3545;
+    }
+
+    /* Material type color classes */
+    .mat-b-test-liner {
+        background-color: #7B2D8E;
+    }
+
+    .mat-brown-kraft {
+        background-color: #8B4513;
+    }
+
+    .mat-flower-kraft {
+        background-color: #CC5599;
+    }
+
+    .mat-flutting {
+        background-color: #B8860B;
+    }
+
+    .mat-kore-kraft {
+        background-color: #2E8B57;
+    }
+
+    .mat-kraft-liner {
+        background-color: #2E5090;
+    }
+
+    .mat-nyati-kraft {
+        background-color: #4682B4;
+    }
+
+    .mat-test-liner {
+        background-color: #A0522D;
+    }
+
+    .mat-white-kraft {
+        background-color: #6B8E23;
+    }
+
+    .mat-wttl {
+        background-color: #556B2F;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-clipboard-data"></i> Overall Stock Report</h2>
+        <p class="text-muted">
+            {% if month_filter %}
+            Stock Sheet for {{ now.strftime('%B %Y') }}
+            <span class="badge bg-success ms-2">Added stock in green</span>
+            <span class="badge bg-danger ms-2">Used stock in red</span>
+            {% else %}
+            Daily Stock Sheet view of current inventory
+            {% endif %}
+        </p>
+        <hr>
+    </div>
+</div>
+
+<!-- Filters -->
+{% if session.role != 'operator' %}
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('overall_stock_report') }}" class="row g-3">
+                    <div class="col-md-2">
+                        <label for="report_month" class="form-label">
+                            <i class="bi bi-calendar-month"></i> Report Month
+                        </label>
+                        <input type="month" class="form-control" id="report_month" name="report_month"
+                            value="{{ month_filter }}">
+                        <div class="form-text">Leave blank for live data</div>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="reel_width" class="form-label">
+                            <i class="bi bi-rulers"></i> Reel Width (mm)
+                        </label>
+                        <select class="form-select" id="reel_width" name="reel_width">
+                            <option value="">All Widths</option>
+                            {% for w in reel_widths %}
+                            <option value="{{ w }}" {% if reel_width_filter==w|string %}selected{% endif %}>{{ w }} mm
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="grade_id" class="form-label">
+                            <i class="bi bi-star"></i> Paper Grade (GSM)
+                        </label>
+                        <select class="form-select" id="grade_id" name="grade_id">
+                            <option value="">All Grades</option>
+                            {% for g in grades %}
+                            <option value="{{ g.id }}" {% if grade_id_filter==g.id|string %}selected{% endif %}>{{
+                                g.gsm_value|int }} GSM</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="vendor_id" class="form-label">
+                            <i class="bi bi-building"></i> Vendor
+                        </label>
+                        <select class="form-select" id="vendor_id" name="vendor_id">
+                            <option value="">All Vendors</option>
+                            {% for v in vendors %}
+                            <option value="{{ v.id }}" {% if vendor_id_filter==v.id|string %}selected{% endif %}>{{
+                                v.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="bi bi-search"></i> Generate
+                        </button>
+                        <a href="{{ url_for('overall_stock_report') }}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Clear
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Summary Cards -->
+<div class="row mb-3">
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body py-2">
+                <h6 class="mb-0">Reels in Inventory</h6>
+                <h3 class="mb-0">{{ total_reels }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body py-2">
+                <h6 class="mb-0">Total Weight</h6>
+                <h3 class="mb-0">
+                    {{ grand_total|comma }} kg
+                    {% if month_filter and prev_grand_total != grand_total %}
+                    <small class="fs-6">
+                        ({% if grand_total > prev_grand_total %}+{% endif %}{{ (grand_total - prev_grand_total)|comma
+                        }})
+                    </small>
+                    {% endif %}
+                </h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-dark text-white">
+            <div class="card-body py-2">
+                <h6 class="mb-0">Material Types</h6>
+                <h3 class="mb-0">{{ material_groups|length }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pivot Stock Table -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-grid-3x3"></i> QUICKPACK LIMITED - DAILY STOCK SHEET</span>
+                <div class="d-flex align-items-center gap-3">
+                    <small>
+                        {% if month_filter %}
+                        {{ now.strftime('%B %Y') }}
+                        {% else %}
+                        As at {{ now.strftime('%d %B %Y') }}
+                        {% endif %}
+                    </small>
+                    {% if columns %}
+                    <form method="POST" action="{{ url_for('export_stock_report') }}" class="d-inline" target="_blank">
+                        <input type="hidden" name="reel_width" value="{{ reel_width_filter }}">
+                        <input type="hidden" name="grade_id" value="{{ grade_id_filter }}">
+                        <input type="hidden" name="vendor_id" value="{{ vendor_id_filter }}">
+                        <input type="hidden" name="report_month" value="{{ month_filter }}">
+                        <button type="submit" class="btn btn-sm btn-success">
+                            <i class="bi bi-file-earmark-excel"></i> Export Excel
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body p-2">
+                {% if columns %}
+                <div class="pivot-wrapper">
+                    <table class="stock-table">
+                        <!-- Row 1: Material Type headers (merged) -->
+                        <thead>
+                            <tr>
+                                <th class="corner-cell" rowspan="3" style="min-width:80px;">Reel Width</th>
+                                {% for mg in material_groups %}
+                                <th class="mat-header mat-{{ mg.name|lower|replace(' ', '-') }}"
+                                    colspan="{{ mg.span }}">
+                                    {{ mg.name|upper }}
+                                </th>
+                                {% endfor %}
+                                <th class="total-header" rowspan="3">TOTAL</th>
+                            </tr>
+
+                            <!-- Row 2: GSM values -->
+                            <tr>
+                                {% for col in columns %}
+                                <th class="gsm-header">{{ col[1] }}</th>
+                                {% endfor %}
+                            </tr>
+
+                            <!-- Row 3: Vendor names -->
+                            <tr>
+                                {% for col in columns %}
+                                <th class="vendor-header">{{ col[2] }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <!-- Data rows: one per reel width -->
+                            {% for w in reel_widths_in_data %}
+                            <tr>
+                                <td class="width-cell">{{ w }}</td>
+                                {% for ck in col_keys %}
+                                {% set val = pivot.get(w, {}).get(ck, 0) %}
+                                {% set d = diff.get(w, {}).get(ck) %}
+                                <td class="data-cell {% if d is not none and d %}{% if d > 0 %}cell-added{% else %}cell-used{% endif %}{% endif %}"
+                                    {% if d
+                                    %}title="Previous: {{ (val - d)|comma }} kg | Change: {{ '+' if d > 0 else '' }}{{ d|comma }} kg"
+                                    {% endif %}>
+                                    {% if val > 0 %}{{ val|comma }}{% endif %}
+                                    {% if d %}<span
+                                        class="{% if d > 0 %}change-val-add{% else %}change-val-used{% endif %}">{{ '+'
+                                        if d > 0 else '' }}{{ d|comma }}</span>{% endif %}
+                                </td>
+                                {% endfor %}
+                                {% set rt = row_totals.get(w, 0) %}
+                                {% set prt = prev_row_totals.get(w, 0) %}
+                                {% set rt_diff = rt - prt if month_filter and rt != prt else 0 %}
+                                <td
+                                    class="row-total {% if rt_diff %}{% if rt_diff > 0 %}cell-added{% else %}cell-used{% endif %}{% endif %}">
+                                    {% if rt > 0 %}{{ rt|comma }}{% endif %}
+                                    {% if rt_diff %}<span
+                                        class="{% if rt_diff > 0 %}change-val-add{% else %}change-val-used{% endif %}">{{
+                                        '+' if rt_diff > 0 else '' }}{{ rt_diff|comma }}</span>{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+
+                            <!-- TOTAL row -->
+                            <tr>
+                                <td class="total-cell">TOTAL</td>
+                                {% for ck in col_keys %}
+                                {% set val = col_totals.get(ck, 0) %}
+                                {% set pct = prev_col_totals.get(ck, 0) %}
+                                {% set ct_diff = val - pct if month_filter and val != pct else 0 %}
+                                <td
+                                    class="total-cell {% if ct_diff %}{% if ct_diff > 0 %}cell-added-total{% else %}cell-used-total{% endif %}{% endif %}">
+                                    {% if val > 0 %}{{ val|comma }}{% endif %}
+                                    {% if ct_diff %}<span
+                                        class="{% if ct_diff > 0 %}change-val-add{% else %}change-val-used{% endif %}">{{
+                                        '+' if ct_diff > 0 else '' }}{{ ct_diff|comma }}</span>{% endif %}
+                                </td>
+                                {% endfor %}
+                                {% set gt_diff = grand_total - prev_grand_total if month_filter and grand_total !=
+                                prev_grand_total else 0 %}
+                                <td
+                                    class="total-cell {% if gt_diff %}{% if gt_diff > 0 %}cell-added-total{% else %}cell-used-total{% endif %}{% endif %}">
+                                    {{ grand_total|comma }}
+                                    {% if gt_diff %}<span
+                                        class="{% if gt_diff > 0 %}change-val-add{% else %}change-val-used{% endif %}">{{
+                                        '+' if gt_diff > 0 else '' }}{{ gt_diff|comma }}</span>{% endif %}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-info-circle"></i> No inventory data found. Upload stock data or add reels to see the
+                    stock sheet.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}Production Report - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-cpu"></i> Production Report</h2>
+        <p class="text-muted">Current productions and production history</p>
+        <hr>
+    </div>
+</div>
+
+<!-- Date Range Filter -->
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('production_report') }}" class="row g-3">
+                    <div class="col-md-3">
+                        <label for="date_from" class="form-label">
+                            <i class="bi bi-calendar"></i> Date From
+                        </label>
+                        <input type="date" class="form-control" id="date_from" name="date_from"
+                               value="{{ date_from or '' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="date_to" class="form-label">
+                            <i class="bi bi-calendar"></i> Date To
+                        </label>
+                        <input type="date" class="form-control" id="date_to" name="date_to"
+                               value="{{ date_to or '' }}">
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-search"></i> Generate
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row mb-3">
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body py-2">
+                <h6 class="mb-0">Currently In Production</h6>
+                <h3 class="mb-0">{{ summary.currently_in_production }}</h3>
+                <small>{{ "%.2f"|format(summary.current_weight) }} kg on floor</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body py-2">
+                <h6 class="mb-0">Sent to Production</h6>
+                <h3 class="mb-0">{{ summary.sent }}</h3>
+                <small>{{ date_from }} to {{ date_to }}</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body py-2">
+                <h6 class="mb-0">Returned</h6>
+                <h3 class="mb-0">{{ summary.returned }}</h3>
+                <small>{{ summary.consumed }} consumed</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body py-2">
+                <h6 class="mb-0">Weight Used</h6>
+                <h3 class="mb-0">{{ "%.2f"|format(summary.weight_used) }} kg</h3>
+                <small>Total consumed</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Currently In Production -->
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-warning text-dark">
+                <i class="bi bi-gear-wide-connected"></i> Currently In Production ({{ current_reels|length }} reels)
+            </div>
+            <div class="card-body">
+                {% if current_reels %}
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm">
+                        <thead>
+                            <tr>
+                                <th>Reel ID</th>
+                                <th>Paper Type</th>
+                                <th>GSM</th>
+                                <th>Vendor</th>
+                                <th>Width (mm)</th>
+                                <th class="text-end">Current Weight (kg)</th>
+                                <th>Date Received</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reel in current_reels %}
+                            <tr>
+                                <td><strong>{{ reel.reel_id_number }}</strong></td>
+                                <td>{{ reel.material_type.name }}</td>
+                                <td>{{ reel.grade.gsm_value|int }}</td>
+                                <td>{{ reel.vendor.name }}</td>
+                                <td>{{ reel.reel_width|int }}</td>
+                                <td class="text-end"><strong>{{ "%.2f"|format(reel.current_weight) }}</strong></td>
+                                <td>{{ reel.date_received.strftime('%Y-%m-%d') }}</td>
+                                <td>
+                                    <a href="{{ url_for('reel_detail', reel_id=reel.id) }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-info-circle"></i> No reels currently in production.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Production History -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-clock-history"></i> Production History ({{ date_from }} to {{ date_to }})
+            </div>
+            <div class="card-body">
+                {% if history %}
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm">
+                        <thead>
+                            <tr>
+                                <th>Date/Time</th>
+                                <th>Action</th>
+                                <th>Reel ID</th>
+                                <th>Paper Type</th>
+                                <th>GSM</th>
+                                <th>Vendor</th>
+                                <th>Width</th>
+                                <th class="text-end">Before (kg)</th>
+                                <th class="text-end">Used (kg)</th>
+                                <th class="text-end">After (kg)</th>
+                                <th>By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for m in history %}
+                            <tr>
+                                <td>{{ m.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    {% if m.movement_type == 'sent_to_production' %}
+                                    <span class="badge bg-warning text-dark">Sent</span>
+                                    {% elif m.movement_type == 'returned_from_production' %}
+                                    <span class="badge bg-success">Returned</span>
+                                    {% elif m.movement_type == 'consumed' %}
+                                    <span class="badge bg-secondary">Consumed</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('reel_detail', reel_id=m.reel.id) }}">
+                                        {{ m.reel.reel_id_number }}
+                                    </a>
+                                </td>
+                                <td>{{ m.reel.material_type.name }}</td>
+                                <td>{{ m.reel.grade.gsm_value|int }}</td>
+                                <td>{{ m.reel.vendor.name }}</td>
+                                <td>{{ m.reel.reel_width|int }}</td>
+                                <td class="text-end">{{ "%.2f"|format(m.weight_before) }}</td>
+                                <td class="text-end">
+                                    {% if m.weight_used > 0 %}
+                                    <strong class="text-danger">{{ "%.2f"|format(m.weight_used) }}</strong>
+                                    {% else %}-{% endif %}
+                                </td>
+                                <td class="text-end">{{ "%.2f"|format(m.weight_after) }}</td>
+                                <td>{{ m.performed_by_user.full_name }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-info-circle"></i> No production movements found for {{ date_from }} to {{ date_to }}.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Quick Pack Inventory Management{% endblock %}</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body>
+    <!-- Navigation Bar -->
+    {% if session.user_id %}
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{% if session.role == 'admin' %}{{ url_for('dashboard') }}{% elif session.role == 'manager' %}{{ url_for('approvals') }}{% else %}{{ url_for('add_reel') }}{% endif %}">
+                <i class="bi bi-box-seam"></i> Quick Pack Inventory Management
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    {% if session.role == 'admin' %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"
+                            href="{{ url_for('dashboard') }}">
+                            <i class="bi bi-speedometer2"></i> Dashboard
+                        </a>
+                    </li>
+                    {% endif %}
+
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="inventoryDropdown" role="button"
+                            data-bs-toggle="dropdown">
+                            <i class="bi bi-vinyl"></i> Inventory
+                        </a>
+                        <ul class="dropdown-menu">
+                            {% if session.role in ['admin', 'manager'] %}
+                            <li><a class="dropdown-item" href="{{ url_for('reels') }}"><i class="bi bi-list-ul"></i>
+                                    View All Reels</a></li>
+                            {% endif %}
+                            <li><a class="dropdown-item" href="{{ url_for('add_reel') }}"><i
+                                        class="bi bi-plus-circle"></i> Add New Reel</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('upload_excel_inventory') }}"><i
+                                        class="bi bi-upload"></i> Upload from Excel</a></li>
+                            {% if session.role in ['admin', 'manager'] %}
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li><a class="dropdown-item" href="{{ url_for('approvals') }}"><i
+                                        class="bi bi-check-circle"></i> Pending Approvals</a></li>
+                            {% endif %}
+                        </ul>
+                    </li>
+
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="productionDropdown" role="button"
+                            data-bs-toggle="dropdown">
+                            <i class="bi bi-gear-wide-connected"></i> Production
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{{ url_for('send_to_production') }}"><i
+                                        class="bi bi-box-arrow-right"></i> Send to Production</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('return_from_production') }}"><i
+                                        class="bi bi-box-arrow-in-left"></i> Return from Production</a></li>
+                        </ul>
+                    </li>
+
+                    {% if session.role == 'admin' %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="masterDataDropdown" role="button"
+                            data-bs-toggle="dropdown">
+                            <i class="bi bi-gear"></i> Master Data
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <h6 class="dropdown-header">Manage</h6>
+                            </li>
+                            <li><a class="dropdown-item" href="{{ url_for('material_types') }}"><i
+                                        class="bi bi-box"></i> Material Types</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('vendors') }}"><i class="bi bi-building"></i>
+                                    Vendors</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('grades') }}"><i class="bi bi-star"></i>
+                                    GSM/Grades</a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
+
+                    {% if session.role == 'admin' %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="reportsDropdown" role="button"
+                            data-bs-toggle="dropdown">
+                            <i class="bi bi-file-earmark-text"></i> Reports
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{{ url_for('daily_report') }}"><i
+                                        class="bi bi-calendar-day"></i> Daily Report</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('monthly_report') }}"><i
+                                        class="bi bi-calendar-month"></i> Monthly Report</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('vendor_report') }}"><i
+                                        class="bi bi-building"></i> Vendor Report</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('production_report') }}"><i
+                                        class="bi bi-cpu"></i> Production Report</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('overall_stock_report') }}"><i
+                                        class="bi bi-clipboard-data"></i> Overall Stock Report</a></li>
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li><a class="dropdown-item" href="{{ url_for('audit_report') }}"><i
+                                        class="bi bi-shield-check"></i> Audit Log</a></li>
+                        </ul>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'users' %}active{% endif %}"
+                            href="{{ url_for('users') }}">
+                            <i class="bi bi-people"></i> Users
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+
+                <!-- User Info and Logout -->
+                <ul class="navbar-nav">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button"
+                            data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle"></i> {{ session.full_name }}
+                            <span class="badge bg-light text-dark">{{ session.role|title }}</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li>
+                                <h6 class="dropdown-header">{{ session.full_name }}</h6>
+                            </li>
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li><a class="dropdown-item" href="{{ url_for('logout') }}"><i
+                                        class="bi bi-box-arrow-right"></i> Logout</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    {% endif %}
+
+    <!-- Flash Messages -->
+    <div class="container-fluid mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {% if category == 'success' %}
+            <i class="bi bi-check-circle"></i>
+            {% elif category == 'danger' %}
+            <i class="bi bi-exclamation-triangle"></i>
+            {% elif category == 'warning' %}
+            <i class="bi bi-exclamation-circle"></i>
+            {% else %}
+            <i class="bi bi-info-circle"></i>
+            {% endif %}
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content -->
+    <main class="container-fluid mt-3 mb-5">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer mt-auto py-3 bg-light">
+        <div class="container text-center">
+            <span class="text-muted">
+                &copy; 2026 Quickpack Limited | Inventory Management System v1.0.0
+            </span>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Chart.js for dashboards -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <!-- Custom JavaScript -->
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+
+</html>

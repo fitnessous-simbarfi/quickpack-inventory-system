@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Add User - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-plus-circle"></i> Add New User</h2>
+        <p class="text-muted">Create a new system user</p>
+        <hr>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-person-plus"></i> User Form
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('add_user') }}">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">
+                            Username <span class="text-danger">*</span>
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               id="username"
+                               name="username"
+                               placeholder="Unique username"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">
+                            Password <span class="text-danger">*</span>
+                        </label>
+                        <input type="password"
+                               class="form-control"
+                               id="password"
+                               name="password"
+                               placeholder="Strong password"
+                               required>
+                        <small class="form-text text-muted">User should change password after first login</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="full_name" class="form-label">
+                            Full Name <span class="text-danger">*</span>
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               id="full_name"
+                               name="full_name"
+                               placeholder="Full name"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="role" class="form-label">
+                            Role <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="role" name="role" required>
+                            <option value="">Select Role...</option>
+                            <option value="admin">Admin - Full system access</option>
+                            <option value="manager">Manager - Operational control</option>
+                            <option value="operator">Operator - Data entry</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email"
+                               class="form-control"
+                               id="email"
+                               name="email"
+                               placeholder="email@example.com">
+                    </div>
+
+                    <hr>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('users') }}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-save"></i> Save User
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card bg-light">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> Role Permissions
+            </div>
+            <div class="card-body">
+                <h6><span class="badge bg-danger">Admin</span></h6>
+                <ul class="small">
+                    <li>Full system access</li>
+                    <li>User management</li>
+                    <li>All master data</li>
+                </ul>
+
+                <h6><span class="badge bg-warning">Manager</span></h6>
+                <ul class="small">
+                    <li>Manage all entries</li>
+                    <li>Master data management</li>
+                    <li>View audit logs</li>
+                </ul>
+
+                <h6><span class="badge bg-info">Operator</span></h6>
+                <ul class="small">
+                    <li>Add entries</li>
+                    <li>Send/Return production</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

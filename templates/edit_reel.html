@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Reel - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="bi bi-pencil"></i> Edit Reel {{ reel.reel_id_number }}</h2>
+        <p class="text-muted">Update reel information</p>
+        <hr>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-warning text-white">
+                <i class="bi bi-vinyl"></i> Reel Details
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('edit_reel', reel_id=reel.id) }}">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="vendor_id" class="form-label">
+                                Vendor <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="vendor_id" name="vendor_id" required>
+                                {% for v in vendors %}
+                                <option value="{{ v.id }}" {% if reel.vendor_id == v.id %}selected{% endif %}>{{ v.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="material_type_id" class="form-label">
+                                Paper Type <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="material_type_id" name="material_type_id" required>
+                                {% for mt in material_types %}
+                                <option value="{{ mt.id }}" {% if reel.material_type_id == mt.id %}selected{% endif %}>{{ mt.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="grade_id" class="form-label">
+                                Paper Grade (GSM) <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="grade_id" name="grade_id" required>
+                                {% for g in grades %}
+                                <option value="{{ g.id }}" {% if reel.grade_id == g.id %}selected{% endif %}>{{ g.gsm_value|int }} GSM</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="reel_width" class="form-label">
+                                Paper Size / Reel Width (mm) <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select" id="reel_width" name="reel_width" required>
+                                {% for w in reel_widths %}
+                                <option value="{{ w }}" {% if reel.reel_width == w %}selected{% endif %}>{{ w }} mm</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="reel_weight" class="form-label">
+                                Reel Weight (kg) <span class="text-danger">*</span>
+                            </label>
+                            <input type="number" class="form-control" id="reel_weight" name="reel_weight"
+                                   step="0.01" min="0.01" value="{{ reel.initial_weight }}" required>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="invoice_number" class="form-label">Invoice Number</label>
+                            <input type="text" class="form-control" id="invoice_number" name="invoice_number"
+                                   value="{{ reel.invoice_number or '' }}" placeholder="Invoice number">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="invoice_date" class="form-label">Invoice Date</label>
+                            <input type="date" class="form-control" id="invoice_date" name="invoice_date"
+                                   value="{{ reel.invoice_date.strftime('%Y-%m-%d') if reel.invoice_date else '' }}">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">To Client/Production</label>
+                        <textarea class="form-control" id="notes" name="notes" rows="2">{{ reel.notes or '' }}</textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="edit_reason" class="form-label">
+                            Reason for Edit <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="edit_reason" name="edit_reason" rows="2"
+                                  placeholder="Please provide a reason for this edit" required></textarea>
+                        <div class="form-text text-danger">A reason is required for all edits and will be recorded in the audit log.</div>
+                    </div>
+
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('reels') }}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="bi bi-save"></i> Update Reel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card bg-light">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> Reel Information
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled small">
+                    <li><strong>Reel ID:</strong> {{ reel.reel_id_number }}</li>
+                    <li><strong>Status:</strong>
+                        <span class="badge bg-success">In Inventory</span>
+                    </li>
+                    <li><strong>Date Received:</strong> {{ reel.date_received.strftime('%Y-%m-%d') }}</li>
+                    <li><strong>Created:</strong> {{ reel.created_at.strftime('%Y-%m-%d %H:%M') }}</li>
+                    <li><strong>Last Updated:</strong> {{ reel.updated_at.strftime('%Y-%m-%d %H:%M') }}</li>
+                    {% if reel.invoice_number %}
+                    <li><strong>Invoice:</strong> {{ reel.invoice_number }}</li>
+                    {% endif %}
+                </ul>
+                <div class="alert alert-info mt-3 mb-0">
+                    <small><i class="bi bi-exclamation-circle"></i> Reel ID Number cannot be changed after creation.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

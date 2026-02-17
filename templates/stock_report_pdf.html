@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Overall Stock Report</title>
+    <style>
+        @page {
+            size: landscape;
+            margin: 1cm;
+        }
+
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 10px;
+        }
+
+        h1 {
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+
+        p {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9px;
+            table-layout: fixed;
+        }
+
+        th,
+        td {
+            border: 1px solid #999;
+            padding: 3px 2px;
+            text-align: right;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        th.corner-cell {
+            text-align: center;
+            background-color: #f0f0f0;
+            width: 50px;
+        }
+
+        th.mat-header {
+            text-align: center;
+            color: #fff;
+            background-color: #555;
+            font-weight: bold;
+        }
+
+        th.gsm-header {
+            text-align: center;
+            background-color: #D9E2F3;
+        }
+
+        th.vendor-header {
+            text-align: center;
+            background-color: #E2EFDA;
+            font-size: 8px;
+            /* Smaller font for vendor names */
+        }
+
+        .width-cell {
+            text-align: center;
+            background-color: #FFF2CC;
+            font-weight: bold;
+        }
+
+        .total-header,
+        .total-cell {
+            background-color: #333;
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .row-total {
+            background-color: #eee;
+            font-weight: bold;
+        }
+
+        .info-box {
+            margin-bottom: 10px;
+            padding: 5px;
+            border: 1px solid #ccc;
+            background: #f9f9f9;
+        }
+
+
+        /* Material type color classes */
+        .mat-b-test-liner {
+            background-color: #7B2D8E !important;
+        }
+
+        .mat-brown-kraft {
+            background-color: #8B4513 !important;
+        }
+
+        .mat-flower-kraft {
+            background-color: #CC5599 !important;
+        }
+
+        .mat-flutting {
+            background-color: #B8860B !important;
+        }
+
+        .mat-kore-kraft {
+            background-color: #2E8B57 !important;
+        }
+
+        .mat-kraft-liner {
+            background-color: #2E5090 !important;
+        }
+
+        .mat-nyati-kraft {
+            background-color: #4682B4 !important;
+        }
+
+        .mat-test-liner {
+            background-color: #A0522D !important;
+        }
+
+        .mat-white-kraft {
+            background-color: #6B8E23 !important;
+        }
+
+        .mat-wttl {
+            background-color: #556B2F !important;
+        }
+    </style>
+</head>
+
+<body>
+    <div style="float: right; text-align: right;">
+        <span style="font-weight:bold; font-size: 12px;">Total Weight: {{ grand_total|comma }} kg</span><br>
+        <span style="font-size: 10px;">Total Reels: {{ total_reels }}</span>
+    </div>
+
+    <h1>QUICKPACK LIMITED - OVERALL STOCK REPORT</h1>
+    <p>
+        {% if month_filter %}
+        Stock Sheet for {{ report_date_label.strftime('%B %Y') }}
+        {% else %}
+        Generated on {{ now.strftime('%d %B %Y') }}
+        {% endif %}
+    </p>
+
+    {% if columns %}
+    <table>
+        <thead>
+            <tr>
+                <th class="corner-cell" rowspan="3">Width</th>
+                {% for mg in material_groups %}
+                <th class="mat-header mat-{{ mg.name|lower|replace(' ', '-') }}" colspan="{{ mg.span }}">
+                    {{ mg.name|upper }}
+                </th>
+                {% endfor %}
+                <th class="total-header" rowspan="3">TOTAL</th>
+            </tr>
+            <tr>
+                {% for col in columns %}
+                <th class="gsm-header">{{ col[1] }}</th>
+                {% endfor %}
+            </tr>
+            <tr>
+                {% for col in columns %}
+                <th class="vendor-header">{{ col[2][:8] }}</th> <!-- Truncate vendor name for space -->
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for w in reel_widths_in_data %}
+            <tr>
+                <td class="width-cell">{{ w }}</td>
+                {% for ck in col_keys %}
+                {% set val = pivot.get(w, {}).get(ck, 0) %}
+                <td>
+                    {% if val > 0 %}{{ "{:,.0f}".format(val) }}{% endif %}
+                </td>
+                {% endfor %}
+                <td class="row-total">
+                    {{ "{:,.0f}".format(row_totals.get(w, 0)) }}
+                </td>
+            </tr>
+            {% endfor %}
+            <!-- Totals -->
+            <tr>
+                <td class="total-cell">TOTAL</td>
+                {% for ck in col_keys %}
+                <td class="total-cell">
+                    {% if col_totals.get(ck, 0) > 0 %}
+                    {{ "{:,.0f}".format(col_totals.get(ck, 0)) }}
+                    {% endif %}
+                </td>
+                {% endfor %}
+                <td class="total-cell">{{ "{:,.0f}".format(grand_total) }}</td>
+            </tr>
+        </tbody>
+    </table>
+    {% else %}
+    <div class="info-box">
+        No stock data available to display.
+    </div>
+    {% endif %}
+
+    <div style="margin-top: 20px; font-size: 8px; color: #999;">
+        Page 1 of 1 (Note: If columns exceed page width, adjust date range or filters)
+    </div>
+</body>
+
+</html>

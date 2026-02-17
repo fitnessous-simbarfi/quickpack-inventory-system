@@ -1,0 +1,23 @@
+# Environment & secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Database (keep structure, not data)
+instance/
+
+# IDE
+.vscode/
+.claude/
+
+# OS files
+Thumbs.db
+Desktop.ini
+nul
+
+# Excel test files
+*.xlsx
+*.jpeg
