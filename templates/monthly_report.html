@@ -67,8 +67,8 @@
         <div class="card bg-primary text-white">
             <div class="card-body">
                 <h6>Weight Received</h6>
-                <h2>{{ "%.2f"|format(total_weight_received) }}</h2>
-                <small>kg total</small>
+                <h2>{{ total_weight_received|to_tons }}</h2>
+                <small>t total</small>
             </div>
         </div>
     </div>
@@ -76,8 +76,8 @@
         <div class="card bg-danger text-white">
             <div class="card-body">
                 <h6>Weight Consumed</h6>
-                <h2>{{ "%.2f"|format(total_weight_consumed) }}</h2>
-                <small>kg used in production</small>
+                <h2>{{ total_weight_consumed|to_tons }}</h2>
+                <small>t used in production</small>
             </div>
         </div>
     </div>
@@ -107,7 +107,7 @@
                             <tr>
                                 <th>Material Type</th>
                                 <th class="text-end">Reels</th>
-                                <th class="text-end">Weight (kg)</th>
+                                <th class="text-end">Weight (t)</th>
                                 <th class="text-end">%</th>
                             </tr>
                         </thead>
@@ -116,7 +116,7 @@
                             <tr>
                                 <td><strong>{{ name }}</strong></td>
                                 <td class="text-end">{{ count }}</td>
-                                <td class="text-end"><strong>{{ "%.2f"|format(weight) }}</strong></td>
+                                <td class="text-end"><strong>{{ weight|to_tons }}</strong></td>
                                 <td class="text-end">
                                     {{ "%.1f"|format((weight / total_weight_received * 100) if total_weight_received > 0 else 0) }}%
                                 </td>
@@ -145,7 +145,7 @@
                             <tr>
                                 <th>Vendor</th>
                                 <th class="text-end">Reels</th>
-                                <th class="text-end">Weight (kg)</th>
+                                <th class="text-end">Weight (t)</th>
                                 <th class="text-end">%</th>
                             </tr>
                         </thead>
@@ -154,7 +154,7 @@
                             <tr>
                                 <td><strong>{{ name }}</strong></td>
                                 <td class="text-end">{{ count }}</td>
-                                <td class="text-end"><strong>{{ "%.2f"|format(weight) }}</strong></td>
+                                <td class="text-end"><strong>{{ weight|to_tons }}</strong></td>
                                 <td class="text-end">
                                     {{ "%.1f"|format((weight / total_weight_received * 100) if total_weight_received > 0 else 0) }}%
                                 </td>
@@ -186,7 +186,7 @@
                             <tr>
                                 <th>Date</th>
                                 <th class="text-end">Reels Received</th>
-                                <th class="text-end">Weight (kg)</th>
+                                <th class="text-end">Weight (t)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -194,7 +194,7 @@
                             <tr>
                                 <td>{{ date.strftime('%Y-%m-%d') }}</td>
                                 <td class="text-end">{{ count }}</td>
-                                <td class="text-end">{{ "%.2f"|format(weight) }}</td>
+                                <td class="text-end">{{ weight|to_tons }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -202,7 +202,7 @@
                             <tr>
                                 <td><strong>Total</strong></td>
                                 <td class="text-end"><strong>{{ reels_received_count }}</strong></td>
-                                <td class="text-end"><strong>{{ "%.2f"|format(total_weight_received) }} kg</strong></td>
+                                <td class="text-end"><strong>{{ total_weight_received|to_tons }} t</strong></td>
                             </tr>
                         </tfoot>
                     </table>

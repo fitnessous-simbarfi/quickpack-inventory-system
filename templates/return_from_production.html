@@ -68,7 +68,7 @@
                                     <th>Vendor</th>
                                     <th>Paper Type</th>
                                     <th>GSM</th>
-                                    <th class="text-end">Current Weight (kg)</th>
+                                    <th class="text-end">Current Weight (t)</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -88,7 +88,7 @@
                                     <td>{{ reel.vendor.name }}</td>
                                     <td>{{ reel.material_type.name }}</td>
                                     <td>{{ reel.grade.gsm_value|int }}</td>
-                                    <td class="text-end">{{ "%.2f"|format(reel.current_weight) }}</td>
+                                    <td class="text-end">{{ reel.current_weight|to_tons }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -110,10 +110,10 @@
                         </div>
                         <div class="col-md-4">
                             <label for="weight_used" class="form-label">
-                                Weight Used (kg) <span class="text-danger">*</span>
+                                Weight Used (t) <span class="text-danger">*</span>
                             </label>
                             <input type="number" class="form-control form-control-lg" id="weight_used" name="weight_used"
-                                   step="0.01" min="0" required oninput="calculateRemaining()">
+                                   step="1" min="0" required oninput="calculateRemaining()">
                         </div>
                         <div class="col-md-4">
                             <label class="form-label text-muted">Remaining Weight</label>
@@ -178,7 +178,7 @@
 
 {% block extra_js %}
 <script>
-let selectedWeight = 0;
+let selectedWeightKg = 0;  // always stored in kg internally
 let selectedId = '';
 
 function filterReels() {
@@ -201,11 +201,12 @@ function filterReels() {
 }
 
 function onReelSelected(radio) {
-    selectedWeight = parseFloat(radio.getAttribute('data-weight'));
+    selectedWeightKg = parseFloat(radio.getAttribute('data-weight'));
     selectedId = radio.getAttribute('data-id');
+    const currentTons = Math.round(selectedWeightKg / 1000);
     document.getElementById('weightCard').style.display = '';
-    document.getElementById('currentWeightDisplay').textContent = selectedWeight.toFixed(2) + ' kg';
-    document.getElementById('weight_used').max = selectedWeight;
+    document.getElementById('currentWeightDisplay').textContent = currentTons + ' t';
+    document.getElementById('weight_used').max = currentTons;
     document.getElementById('weight_used').value = '';
     document.getElementById('remainingDisplay').textContent = '-';
     document.getElementById('consumedAlert').style.display = 'none';
@@ -214,21 +215,23 @@ function onReelSelected(radio) {
 }
 
 function calculateRemaining() {
-    const used = parseFloat(document.getElementById('weight_used').value) || 0;
-    const remaining = selectedWeight - used;
+    const usedTons = parseFloat(document.getElementById('weight_used').value) || 0;
+    const usedKg = usedTons * 1000;
+    const remainingKg = selectedWeightKg - usedKg;
+    const remainingTons = Math.round(remainingKg / 1000);
     const submitBtn = document.getElementById('submitBtn');
 
-    if (used < 0 || used > selectedWeight) {
+    if (usedKg < 0 || usedKg > selectedWeightKg) {
         document.getElementById('remainingDisplay').textContent = 'Invalid';
         document.getElementById('remainingDisplay').style.color = 'red';
         submitBtn.disabled = true;
         return;
     }
 
-    document.getElementById('remainingDisplay').textContent = remaining.toFixed(2) + ' kg';
-    document.getElementById('remainingDisplay').style.color = remaining > 0 ? 'green' : 'grey';
+    document.getElementById('remainingDisplay').textContent = remainingTons + ' t';
+    document.getElementById('remainingDisplay').style.color = remainingTons > 0 ? 'green' : 'grey';
 
-    if (remaining <= 0) {
+    if (remainingTons <= 0) {
         document.getElementById('consumedAlert').style.display = '';
         document.getElementById('returnAlert').style.display = 'none';
     } else {
@@ -240,10 +243,10 @@ function calculateRemaining() {
 }
 
 function confirmReturn() {
-    const used = parseFloat(document.getElementById('weight_used').value) || 0;
-    const remaining = selectedWeight - used;
-    let msg = 'Return Reel ' + selectedId + '?\n\nWeight Used: ' + used.toFixed(2) + ' kg\nRemaining: ' + remaining.toFixed(2) + ' kg';
-    if (remaining <= 0) msg += '\n\nThis reel will be marked as CONSUMED.';
+    const usedTons = parseFloat(document.getElementById('weight_used').value) || 0;
+    const remainingTons = Math.round(selectedWeightKg / 1000) - usedTons;
+    let msg = 'Return Reel ' + selectedId + '?\n\nWeight Used: ' + usedTons + ' t\nRemaining: ' + remainingTons + ' t';
+    if (remainingTons <= 0) msg += '\n\nThis reel will be marked as CONSUMED.';
     return confirm(msg);
 }
 </script>

@@ -16,7 +16,7 @@
     <div class="col-12">
         <div class="card">
             <div class="card-body">
-                <form method="POST" action="{{ url_for('daily_report') }}" class="row g-3">
+                <form method="GET" action="{{ url_for('daily_report') }}" class="row g-3">
                     <div class="col-md-3">
                         <label for="date_from" class="form-label">
                             <i class="bi bi-calendar"></i> Date From <span class="text-danger">*</span>
@@ -54,14 +54,14 @@
 </div>
 
 {% if reels_received or reels_sent or reels_returned or reels_consumed %}
-<!-- Summary Cards -->
+<!-- Summary Cards — always show totals, not just the current page -->
 <div class="row mb-3">
     <div class="col-md-3">
         <div class="card bg-success text-white">
             <div class="card-body">
                 <h6>Reels Received</h6>
-                <h2>{{ reels_received|length }}</h2>
-                <small>{{ "%.2f"|format(total_weight_received) }} kg</small>
+                <h2>{{ received_total }}</h2>
+                <small>{{ total_weight_received|to_tons }} t</small>
             </div>
         </div>
     </div>
@@ -87,14 +87,14 @@
         <div class="card bg-danger text-white">
             <div class="card-body">
                 <h6>Weight Consumed</h6>
-                <h2>{{ "%.2f"|format(total_weight_consumed) }}</h2>
-                <small>kg total</small>
+                <h2>{{ total_weight_consumed|to_tons }}</h2>
+                <small>t total</small>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Daily Breakdown -->
+<!-- Daily Breakdown (aggregated — no pagination needed) -->
 {% if daily_breakdown %}
 <div class="row mb-3">
     <div class="col-12">
@@ -109,7 +109,7 @@
                             <tr>
                                 <th>Date</th>
                                 <th class="text-end">Reels Received</th>
-                                <th class="text-end">Weight (kg)</th>
+                                <th class="text-end">Weight (t)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -117,15 +117,15 @@
                             <tr>
                                 <td>{{ date.strftime('%Y-%m-%d') }}</td>
                                 <td class="text-end">{{ count }}</td>
-                                <td class="text-end">{{ "%.2f"|format(weight) }}</td>
+                                <td class="text-end">{{ weight|to_tons }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
                                 <td><strong>Total</strong></td>
-                                <td class="text-end"><strong>{{ reels_received|length }}</strong></td>
-                                <td class="text-end"><strong>{{ "%.2f"|format(total_weight_received) }} kg</strong></td>
+                                <td class="text-end"><strong>{{ received_total }}</strong></td>
+                                <td class="text-end"><strong>{{ total_weight_received|to_tons }} t</strong></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -136,13 +136,16 @@
 </div>
 {% endif %}
 
-<!-- Reels Received -->
-{% if reels_received %}
+<!-- Reels Received (paginated) -->
+{% if received_total > 0 %}
 <div class="row mb-3">
     <div class="col-12">
         <div class="card">
-            <div class="card-header bg-success text-white">
-                <i class="bi bi-plus-circle"></i> Reels Received ({{ reels_received|length }})
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-plus-circle"></i> Reels Received ({{ received_total }})</span>
+                {% if received_pages > 1 %}
+                <small class="text-white-50">Page {{ page_received }} of {{ received_pages }}</small>
+                {% endif %}
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -154,7 +157,7 @@
                                 <th>Paper Type</th>
                                 <th>GSM</th>
                                 <th>Width</th>
-                                <th class="text-end">Weight (kg)</th>
+                                <th class="text-end">Weight (t)</th>
                                 <th>Date</th>
                             </tr>
                         </thead>
@@ -170,7 +173,7 @@
                                 <td>{{ reel.material_type.name }}</td>
                                 <td>{{ reel.grade.gsm_value|int }}</td>
                                 <td>{{ reel.reel_width|int }} mm</td>
-                                <td class="text-end">{{ "%.2f"|format(reel.initial_weight) }}</td>
+                                <td class="text-end">{{ reel.initial_weight|to_tons }}</td>
                                 <td>{{ reel.date_received.strftime('%Y-%m-%d') }}</td>
                             </tr>
                             {% endfor %}
@@ -178,25 +181,54 @@
                         <tfoot class="table-light">
                             <tr>
                                 <td colspan="5"><strong>Total Received</strong></td>
-                                <td class="text-end"><strong>{{ "%.2f"|format(total_weight_received) }} kg</strong></td>
+                                <td class="text-end"><strong>{{ total_weight_received|to_tons }} t</strong></td>
                                 <td></td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
+
+                {% if received_pages > 1 %}
+                <nav class="mt-3">
+                    <ul class="pagination pagination-sm justify-content-center mb-0">
+                        <li class="page-item {% if page_received == 1 %}disabled{% endif %}">
+                            <a class="page-link" href="{{ url_for('daily_report', date_from=date_from, date_to=date_to, vendor_id=vendor_id or '', page_received=page_received-1, page_movements=page_movements) }}">
+                                <i class="bi bi-chevron-left"></i> Prev
+                            </a>
+                        </li>
+                        {% for p in range(1, received_pages + 1) %}
+                        {% if p == 1 or p == received_pages or (p >= page_received - 2 and p <= page_received + 2) %}
+                        <li class="page-item {% if p == page_received %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('daily_report', date_from=date_from, date_to=date_to, vendor_id=vendor_id or '', page_received=p, page_movements=page_movements) }}">{{ p }}</a>
+                        </li>
+                        {% elif p == page_received - 3 or p == page_received + 3 %}
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                        {% endif %}
+                        {% endfor %}
+                        <li class="page-item {% if page_received == received_pages %}disabled{% endif %}">
+                            <a class="page-link" href="{{ url_for('daily_report', date_from=date_from, date_to=date_to, vendor_id=vendor_id or '', page_received=page_received+1, page_movements=page_movements) }}">
+                                Next <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+                {% endif %}
             </div>
         </div>
     </div>
 </div>
 {% endif %}
 
-<!-- Returned / Consumed -->
-{% if reels_returned or reels_consumed %}
+<!-- Returned / Consumed (paginated) -->
+{% if movements_total > 0 %}
 <div class="row mb-3">
     <div class="col-12">
         <div class="card">
-            <div class="card-header bg-primary text-white">
-                <i class="bi bi-box-arrow-in-left"></i> Returned / Consumed ({{ reels_returned|length + reels_consumed|length }})
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-box-arrow-in-left"></i> Returned / Consumed ({{ movements_total }})</span>
+                {% if movements_pages > 1 %}
+                <small class="text-white-50">Page {{ page_movements }} of {{ movements_pages }}</small>
+                {% endif %}
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -206,14 +238,14 @@
                                 <th>Time</th>
                                 <th>Reel ID</th>
                                 <th>Action</th>
-                                <th class="text-end">Before (kg)</th>
-                                <th class="text-end">Used (kg)</th>
-                                <th class="text-end">After (kg)</th>
+                                <th class="text-end">Before (t)</th>
+                                <th class="text-end">Used (t)</th>
+                                <th class="text-end">After (t)</th>
                                 <th>By</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for m in reels_returned %}
+                            {% for m in movements_page_items %}
                             <tr>
                                 <td>{{ m.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
                                 <td>
@@ -221,25 +253,16 @@
                                         <strong>{{ m.reel.reel_id_number }}</strong>
                                     </a>
                                 </td>
-                                <td><span class="badge bg-primary">Returned</span></td>
-                                <td class="text-end">{{ "%.2f"|format(m.weight_before) }}</td>
-                                <td class="text-end">{{ "%.2f"|format(m.weight_used) }}</td>
-                                <td class="text-end">{{ "%.2f"|format(m.weight_after) }}</td>
-                                <td>{{ m.performed_by_user.full_name }}</td>
-                            </tr>
-                            {% endfor %}
-                            {% for m in reels_consumed %}
-                            <tr>
-                                <td>{{ m.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
                                 <td>
-                                    <a href="{{ url_for('reel_detail', reel_id=m.reel.id) }}">
-                                        <strong>{{ m.reel.reel_id_number }}</strong>
-                                    </a>
+                                    {% if m.movement_type == 'returned_from_production' %}
+                                    <span class="badge bg-primary">Returned</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Consumed</span>
+                                    {% endif %}
                                 </td>
-                                <td><span class="badge bg-secondary">Consumed</span></td>
-                                <td class="text-end">{{ "%.2f"|format(m.weight_before) }}</td>
-                                <td class="text-end">{{ "%.2f"|format(m.weight_used) }}</td>
-                                <td class="text-end">{{ "%.2f"|format(m.weight_after) }}</td>
+                                <td class="text-end">{{ m.weight_before|to_tons }}</td>
+                                <td class="text-end">{{ m.weight_used|to_tons }}</td>
+                                <td class="text-end">{{ m.weight_after|to_tons }}</td>
                                 <td>{{ m.performed_by_user.full_name }}</td>
                             </tr>
                             {% endfor %}
@@ -247,12 +270,38 @@
                         <tfoot class="table-light">
                             <tr>
                                 <td colspan="4"><strong>Total Consumed</strong></td>
-                                <td class="text-end"><strong>{{ "%.2f"|format(total_weight_consumed) }} kg</strong></td>
+                                <td class="text-end"><strong>{{ total_weight_consumed|to_tons }} t</strong></td>
                                 <td colspan="2"></td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
+
+                {% if movements_pages > 1 %}
+                <nav class="mt-3">
+                    <ul class="pagination pagination-sm justify-content-center mb-0">
+                        <li class="page-item {% if page_movements == 1 %}disabled{% endif %}">
+                            <a class="page-link" href="{{ url_for('daily_report', date_from=date_from, date_to=date_to, vendor_id=vendor_id or '', page_received=page_received, page_movements=page_movements-1) }}">
+                                <i class="bi bi-chevron-left"></i> Prev
+                            </a>
+                        </li>
+                        {% for p in range(1, movements_pages + 1) %}
+                        {% if p == 1 or p == movements_pages or (p >= page_movements - 2 and p <= page_movements + 2) %}
+                        <li class="page-item {% if p == page_movements %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('daily_report', date_from=date_from, date_to=date_to, vendor_id=vendor_id or '', page_received=page_received, page_movements=p) }}">{{ p }}</a>
+                        </li>
+                        {% elif p == page_movements - 3 or p == page_movements + 3 %}
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                        {% endif %}
+                        {% endfor %}
+                        <li class="page-item {% if page_movements == movements_pages %}disabled{% endif %}">
+                            <a class="page-link" href="{{ url_for('daily_report', date_from=date_from, date_to=date_to, vendor_id=vendor_id or '', page_received=page_received, page_movements=page_movements+1) }}">
+                                Next <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+                {% endif %}
             </div>
         </div>
     </div>

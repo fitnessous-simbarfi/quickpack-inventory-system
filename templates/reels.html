@@ -49,7 +49,7 @@
                             <th class="ps-3">#</th>
                             <th>GSM Grade</th>
                             <th class="text-center">Reels</th>
-                            <th class="text-end">Total Weight (kg)</th>
+                            <th class="text-end">Total Weight (t)</th>
                             <th class="pe-3" style="width: 35%;">Distribution</th>
                         </tr>
                     </thead>
@@ -70,13 +70,13 @@
                             </td>
                             <td><strong>{{ gsm_val }} GSM</strong></td>
                             <td class="text-center"><span class="badge bg-primary">{{ count }}</span></td>
-                            <td class="text-end"><strong>{{ "{:,.0f}".format(weight) }}</strong></td>
+                            <td class="text-end"><strong>{{ weight|to_tons }}</strong></td>
                             <td class="pe-3">
                                 <div class="progress" style="height: 22px;">
                                     {% set pct = (weight / max_weight * 100)|round(0)|int %}
                                     <div class="progress-bar {% if loop.index == 1 %}bg-success{% elif loop.index <= 3 %}bg-primary{% else %}bg-secondary{% endif %}"
                                          style="width: {{ pct }}%;" role="progressbar">
-                                        {{ "{:,.0f}".format(weight) }} kg
+                                        {{ weight|to_tons }} t
                                     </div>
                                 </div>
                             </td>
@@ -92,13 +92,27 @@
     </div>
 </div>
 
+<!-- Consumed reels hidden banner -->
+{% if hide_consumed and consumed_count > 0 %}
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="alert alert-secondary d-flex align-items-center justify-content-between mb-0" role="alert">
+            <span><i class="bi bi-eye-slash"></i> <strong>{{ consumed_count }}</strong> consumed reel{{ 's' if consumed_count != 1 else '' }} hidden.</span>
+            <a href="{{ url_for('reels', status='consumed') }}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-eye"></i> Show consumed
+            </a>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- Filtered Results Bar Chart (only when filters are active) -->
 {% if has_filters and filter_chart_data %}
 <div class="row mb-3">
     <div class="col-12">
         <div class="card border-primary">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-funnel"></i> Filtered Results Breakdown ({{ reels|length }} reels)</span>
+                <span><i class="bi bi-funnel"></i> Filtered Results Breakdown ({{ total_count }} reels)</span>
                 <a href="{{ url_for('reels') }}" class="btn btn-sm btn-outline-light">
                     <i class="bi bi-x-circle"></i> Clear Filters
                 </a>
@@ -179,8 +193,11 @@
 <div class="row">
     <div class="col-12">
         <div class="card">
-            <div class="card-header bg-primary text-white">
-                <i class="bi bi-vinyl"></i> Reels ({{ reels|length }})
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-vinyl"></i> Reels ({{ total_count }})</span>
+                {% if total_pages > 1 %}
+                <small class="text-white-50">Page {{ page }} of {{ total_pages }}</small>
+                {% endif %}
             </div>
             <div class="card-body">
                 {% if reels %}
@@ -193,8 +210,8 @@
                                 <th>Paper Type</th>
                                 <th>GSM</th>
                                 <th>Width (mm)</th>
-                                <th class="text-end">Initial (kg)</th>
-                                <th class="text-end">Current (kg)</th>
+                                <th class="text-end">Initial (t)</th>
+                                <th class="text-end">Current (t)</th>
                                 <th>Status</th>
                                 <th>Invoice</th>
                                 <th>Received</th>
@@ -212,8 +229,8 @@
                                 <td>{{ reel.material_type.name }}</td>
                                 <td>{{ reel.grade.gsm_value|int }} GSM</td>
                                 <td>{{ reel.reel_width|int }}</td>
-                                <td class="text-end">{{ "%.2f"|format(reel.initial_weight) }}</td>
-                                <td class="text-end">{{ "%.2f"|format(reel.current_weight) }}</td>
+                                <td class="text-end">{{ reel.initial_weight|to_tons }}</td>
+                                <td class="text-end">{{ reel.current_weight|to_tons }}</td>
                                 <td>
                                     {% if reel.status == 'in_inventory' %}
                                     <span class="badge bg-success">In Inventory</span>
@@ -264,6 +281,32 @@
                 <div class="alert alert-info">
                     <i class="bi bi-info-circle"></i> No reels found matching the selected filters.
                 </div>
+                {% endif %}
+
+                {% if total_pages > 1 %}
+                <nav class="mt-3">
+                    <ul class="pagination pagination-sm justify-content-center mb-0">
+                        <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                            <a class="page-link" href="{{ url_for('reels', page=page-1, status=request.args.get('status',''), vendor_id=request.args.get('vendor_id',''), material_type_id=request.args.get('material_type_id',''), grade_id=request.args.get('grade_id',''), date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), invoice_number=request.args.get('invoice_number','')) }}">
+                                <i class="bi bi-chevron-left"></i> Prev
+                            </a>
+                        </li>
+                        {% for p in range(1, total_pages + 1) %}
+                        {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+                        <li class="page-item {% if p == page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('reels', page=p, status=request.args.get('status',''), vendor_id=request.args.get('vendor_id',''), material_type_id=request.args.get('material_type_id',''), grade_id=request.args.get('grade_id',''), date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), invoice_number=request.args.get('invoice_number','')) }}">{{ p }}</a>
+                        </li>
+                        {% elif p == page - 3 or p == page + 3 %}
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                        {% endif %}
+                        {% endfor %}
+                        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                            <a class="page-link" href="{{ url_for('reels', page=page+1, status=request.args.get('status',''), vendor_id=request.args.get('vendor_id',''), material_type_id=request.args.get('material_type_id',''), grade_id=request.args.get('grade_id',''), date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), invoice_number=request.args.get('invoice_number','')) }}">
+                                Next <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
                 {% endif %}
             </div>
         </div>
@@ -354,8 +397,8 @@ new Chart(filterCtx, {
                 yAxisID: 'y'
             },
             {
-                label: 'Total Weight (kg)',
-                data: filterData.weights,
+                label: 'Total Weight (t)',
+                data: filterData.weights.map(w => Math.round(w / 1000)),
                 type: 'line',
                 backgroundColor: 'rgba(255, 99, 132, 0.2)',
                 borderColor: 'rgba(255, 99, 132, 1)',
@@ -380,7 +423,7 @@ new Chart(filterCtx, {
             y1: {
                 beginAtZero: true,
                 position: 'right',
-                title: { display: true, text: 'Weight (kg)' },
+                title: { display: true, text: 'Weight (t)' },
                 grid: { drawOnChartArea: false }
             }
         }

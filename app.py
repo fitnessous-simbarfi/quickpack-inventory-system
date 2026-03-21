@@ -50,6 +50,15 @@ def comma_filter(value):
         return value
 
 
+@app.template_filter('to_tons')
+def to_tons_filter(value):
+    """Convert kg to metric tons with no decimals: 1523 -> 2"""
+    try:
+        return "{:,.0f}".format(float(value) / 1000)
+    except (ValueError, TypeError):
+        return value
+
+
 # ============================================================================
 # DATABASE MODELS
 # ============================================================================
@@ -662,11 +671,18 @@ def reels():
     date_from = request.args.get('date_from')
     date_to = request.args.get('date_to')
     invoice_search = request.args.get('invoice_number', '').strip()
+    page = request.args.get('page', 1, type=int)
+    per_page = 50
 
     query = Reel.query
 
+    # Hide consumed reels by default unless a status filter is explicitly set
+    hide_consumed = not status
     if status:
         query = query.filter(Reel.status == status)
+    else:
+        query = query.filter(Reel.status != 'consumed')
+
     if vendor_id:
         query = query.filter(Reel.vendor_id == int(vendor_id))
     if material_type_id:
@@ -695,8 +711,19 @@ def reels():
             if date_to:
                 query = query.filter(Reel.date_received <= datetime.strptime(date_to, '%Y-%m-%d').date())
 
-    reels_list = query.join(GSMGrade, Reel.grade_id == GSMGrade.id)\
-        .order_by(GSMGrade.gsm_value.asc(), Reel.reel_width.asc(), Reel.date_received.desc()).all()
+    ordered_query = query.join(GSMGrade, Reel.grade_id == GSMGrade.id)\
+        .order_by(GSMGrade.gsm_value.asc(), Reel.reel_width.asc(), Reel.date_received.desc())
+
+    # Fetch all filtered reels for chart data, then slice for the current page
+    all_filtered = ordered_query.all()
+    total_count = len(all_filtered)
+    total_pages = max(1, (total_count + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    start = (page - 1) * per_page
+    reels_list = all_filtered[start:start + per_page]
+
+    # Count of consumed reels (for the "show consumed" banner)
+    consumed_count = Reel.query.filter_by(status='consumed').count() if hide_consumed else 0
 
     # For consumed reels, fetch the consumption date for each reel
     consumed_dates = {}
@@ -737,10 +764,10 @@ def reels():
     # --- Filtered bar chart data (only when filters are active) ---
     has_filters = any([status, vendor_id, material_type_id, grade_id, date_from, date_to, invoice_search])
     filter_chart_data = None
-    if has_filters and reels_list:
-        # Group filtered reels by GSM for a bar chart
+    if has_filters and all_filtered:
+        # Group ALL filtered reels by GSM for the bar chart (not just the current page)
         gsm_groups = {}
-        for r in reels_list:
+        for r in all_filtered:
             gsm_val = int(r.grade.gsm_value)
             if gsm_val not in gsm_groups:
                 gsm_groups[gsm_val] = {'count': 0, 'weight': 0}
@@ -764,7 +791,13 @@ def reels():
                          top5_gsm=top5_gsm,
                          has_filters=has_filters,
                          filter_chart_data=filter_chart_data,
-                         invoice_search=invoice_search)
+                         invoice_search=invoice_search,
+                         hide_consumed=hide_consumed,
+                         consumed_count=consumed_count,
+                         total_count=total_count,
+                         page=page,
+                         per_page=per_page,
+                         total_pages=total_pages)
 
 
 @app.route('/reels/add', methods=['GET', 'POST'])
@@ -779,7 +812,7 @@ def add_reel():
             grade_id = int(request.form.get('grade_id'))
             reel_width = float(request.form.get('reel_width'))
             reel_id_number = request.form.get('reel_id_number', '').strip()
-            reel_weight = float(request.form.get('reel_weight'))
+            reel_weight = float(request.form.get('reel_weight')) * 1000  # input in tons → store as kg
             notes = request.form.get('notes', '').strip()
             invoice_number = request.form.get('invoice_number', '').strip() or None
             inv_date_str = request.form.get('invoice_date', '').strip()
@@ -909,7 +942,7 @@ def edit_reel(reel_id):
             inv_date = request.form.get('invoice_date', '').strip()
             reel.invoice_date = datetime.strptime(inv_date, '%Y-%m-%d').date() if inv_date else None
 
-            new_weight = float(request.form.get('reel_weight'))
+            new_weight = float(request.form.get('reel_weight')) * 1000  # input in tons → store as kg
             if new_weight <= 0:
                 flash('Reel weight must be greater than zero.', 'danger')
                 return redirect(url_for('edit_reel', reel_id=reel_id))
@@ -1084,7 +1117,7 @@ def return_from_production():
     if request.method == 'POST':
         try:
             reel_id = int(request.form.get('reel_id'))
-            weight_used = float(request.form.get('weight_used'))
+            weight_used = float(request.form.get('weight_used')) * 1000  # input in tons → store as kg
             notes = request.form.get('notes', '').strip()
 
             reel = Reel.query.get_or_404(reel_id)
@@ -1098,7 +1131,7 @@ def return_from_production():
                 return redirect(url_for('return_from_production'))
 
             if weight_used > reel.current_weight:
-                flash(f'Weight used ({weight_used} kg) cannot exceed current weight ({reel.current_weight} kg).', 'danger')
+                flash(f'Weight used ({round(weight_used/1000)} t) cannot exceed current weight ({round(reel.current_weight/1000)} t).', 'danger')
                 return redirect(url_for('return_from_production'))
 
             is_operator = session.get('role') == 'operator'
@@ -1118,7 +1151,7 @@ def return_from_production():
                 )
                 db.session.add(movement)
                 log_audit('UPDATE', 'reel', reel.id,
-                         description=f'Operator requested return of reel {reel.reel_id_number} from production. Weight used: {weight_used} kg (pending approval)')
+                         description=f'Operator requested return of reel {reel.reel_id_number} from production. Weight used: {round(weight_used/1000)} t (pending approval)')
                 db.session.commit()
                 flash(f'Return of reel {reel.reel_id_number} submitted for approval.', 'success')
                 return redirect(url_for('return_from_production'))
@@ -1152,14 +1185,14 @@ def return_from_production():
 
                 if movement_type == 'consumed':
                     log_audit('UPDATE', 'reel', reel.id,
-                             description=f'Reel {reel.reel_id_number} fully consumed. Used: {weight_used} kg')
+                             description=f'Reel {reel.reel_id_number} fully consumed. Used: {round(weight_used/1000)} t')
                     db.session.commit()
-                    flash(f'Reel {reel.reel_id_number} fully consumed. Total weight used: {weight_used} kg.', 'success')
+                    flash(f'Reel {reel.reel_id_number} fully consumed. Total weight used: {round(weight_used/1000)} t.', 'success')
                 else:
                     log_audit('UPDATE', 'reel', reel.id,
-                             description=f'Reel {reel.reel_id_number} returned from production. Used: {weight_used} kg, Remaining: {remaining} kg')
+                             description=f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used/1000)} t, Remaining: {round(remaining/1000)} t')
                     db.session.commit()
-                    flash(f'Reel {reel.reel_id_number} returned from production. Used: {weight_used} kg. Remaining: {remaining} kg.', 'success')
+                    flash(f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used/1000)} t. Remaining: {round(remaining/1000)} t.', 'success')
 
                 return redirect(url_for('reels'))
 
@@ -1884,10 +1917,23 @@ def reports():
 @role_required('admin', 'manager')
 def daily_report():
     """Daily report showing reel activity for a date range with vendor filter"""
-    date_from = None
-    date_to = None
-    vendor_id = None
-    reels_received = []
+    # POST → redirect to GET so page numbers work cleanly in the URL
+    if request.method == 'POST':
+        return redirect(url_for('daily_report',
+                                date_from=request.form.get('date_from'),
+                                date_to=request.form.get('date_to'),
+                                vendor_id=request.form.get('vendor_id') or None))
+
+    vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
+
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    vendor_id = request.args.get('vendor_id')
+    page_received = request.args.get('page_received', 1, type=int)
+    page_movements = request.args.get('page_movements', 1, type=int)
+    per_page = 50
+
+    reels_received_all = []
     reels_sent = []
     reels_returned = []
     reels_consumed = []
@@ -1895,16 +1941,19 @@ def daily_report():
     total_weight_consumed = 0
     daily_breakdown = []
 
-    vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
+    # Pagination state
+    received_total = 0
+    received_pages = 1
+    reels_received = []
+    movements_all = []
+    movements_total = 0
+    movements_pages = 1
+    movements_page_items = []
 
-    if request.method == 'POST':
-        date_from = request.form.get('date_from')
-        date_to = request.form.get('date_to')
-        vendor_id = request.form.get('vendor_id')
-    elif request.args.get('date_from'):
-        date_from = request.args.get('date_from')
-        date_to = request.args.get('date_to')
-        vendor_id = request.args.get('vendor_id')
+    if not date_from:
+        today = _utcnow().date()
+        date_from = today.strftime('%Y-%m-%d')
+        date_to = today.strftime('%Y-%m-%d')
 
     if date_from and date_to:
         date_from_obj = datetime.strptime(date_from, '%Y-%m-%d').date()
@@ -1913,21 +1962,32 @@ def daily_report():
         if date_to_obj < date_from_obj:
             flash('End date must be after start date.', 'danger')
             return render_template('daily_report.html',
-                                 date_from=date_from, date_to=date_to,
-                                 vendor_id=vendor_id, vendors=vendors)
+                                   date_from=date_from, date_to=date_to,
+                                   vendor_id=vendor_id, vendors=vendors,
+                                   reels_received=[], reels_sent=[],
+                                   reels_returned=[], reels_consumed=[],
+                                   total_weight_received=0, total_weight_consumed=0,
+                                   daily_breakdown=[],
+                                   received_total=0, received_pages=1, page_received=1,
+                                   movements_total=0, movements_pages=1, page_movements=1,
+                                   movements_page_items=[])
 
         range_start = datetime.combine(date_from_obj, datetime.min.time())
         range_end = datetime.combine(date_to_obj, datetime.max.time())
 
-        # Reels received in date range
+        # Reels received — fetch all for totals, then slice for display
         received_query = Reel.query.filter(
             Reel.date_received >= date_from_obj,
             Reel.date_received <= date_to_obj
         )
         if vendor_id:
             received_query = received_query.filter(Reel.vendor_id == vendor_id)
-        reels_received = received_query.order_by(Reel.reel_id_number).all()
-        total_weight_received = sum(r.initial_weight for r in reels_received)
+        reels_received_all = received_query.order_by(Reel.reel_id_number).all()
+        total_weight_received = sum(r.initial_weight for r in reels_received_all)
+        received_total = len(reels_received_all)
+        received_pages = max(1, (received_total + per_page - 1) // per_page)
+        page_received = min(page_received, received_pages)
+        reels_received = reels_received_all[(page_received - 1) * per_page: page_received * per_page]
 
         # Movements: sent to production
         sent_query = ReelMovement.query.join(Reel).filter(
@@ -1947,7 +2007,7 @@ def daily_report():
         )
         if vendor_id:
             returned_query = returned_query.filter(Reel.vendor_id == vendor_id)
-        reels_returned = returned_query.all()
+        reels_returned = returned_query.order_by(ReelMovement.timestamp).all()
 
         # Movements: consumed
         consumed_query = ReelMovement.query.join(Reel).filter(
@@ -1957,12 +2017,20 @@ def daily_report():
         )
         if vendor_id:
             consumed_query = consumed_query.filter(Reel.vendor_id == vendor_id)
-        reels_consumed = consumed_query.all()
+        reels_consumed = consumed_query.order_by(ReelMovement.timestamp).all()
 
         total_weight_consumed = sum(m.weight_used for m in reels_returned) + \
                                 sum(m.weight_used for m in reels_consumed)
 
-        # Daily breakdown (reels received per day in range)
+        # Paginate returned + consumed together
+        movements_all = reels_returned + reels_consumed
+        movements_all.sort(key=lambda m: m.timestamp)
+        movements_total = len(movements_all)
+        movements_pages = max(1, (movements_total + per_page - 1) // per_page)
+        page_movements = min(page_movements, movements_pages)
+        movements_page_items = movements_all[(page_movements - 1) * per_page: page_movements * per_page]
+
+        # Daily breakdown (aggregated — never paginated)
         daily_query = db.session.query(
             Reel.date_received,
             func.count(Reel.id).label('reel_count'),
@@ -1973,30 +2041,32 @@ def daily_report():
         )
         if vendor_id:
             daily_query = daily_query.filter(Reel.vendor_id == vendor_id)
-
         daily_breakdown = daily_query.group_by(
             Reel.date_received
         ).order_by(
             Reel.date_received
         ).all()
-    else:
-        # Default: today
-        today = _utcnow().date()
-        date_from = today.strftime('%Y-%m-%d')
-        date_to = today.strftime('%Y-%m-%d')
 
     return render_template('daily_report.html',
-                         date_from=date_from,
-                         date_to=date_to,
-                         vendor_id=vendor_id,
-                         vendors=vendors,
-                         reels_received=reels_received,
-                         reels_sent=reels_sent,
-                         reels_returned=reels_returned,
-                         reels_consumed=reels_consumed,
-                         total_weight_received=total_weight_received,
-                         total_weight_consumed=total_weight_consumed,
-                         daily_breakdown=daily_breakdown)
+                           date_from=date_from,
+                           date_to=date_to,
+                           vendor_id=vendor_id,
+                           vendors=vendors,
+                           reels_received=reels_received,
+                           reels_sent=reels_sent,
+                           reels_returned=reels_returned,
+                           reels_consumed=reels_consumed,
+                           total_weight_received=total_weight_received,
+                           total_weight_consumed=total_weight_consumed,
+                           daily_breakdown=daily_breakdown,
+                           received_total=received_total,
+                           received_pages=received_pages,
+                           page_received=page_received,
+                           movements_all=movements_all,
+                           movements_total=movements_total,
+                           movements_pages=movements_pages,
+                           page_movements=page_movements,
+                           movements_page_items=movements_page_items)
 
 
 @app.route('/reports/monthly', methods=['GET', 'POST'])
@@ -2349,6 +2419,115 @@ def production_report():
                          current_reels=current_reels,
                          history=history,
                          summary=summary)
+
+
+# ============================================================================
+# STOCK PIVOT DATA HELPER
+# ============================================================================
+
+def _build_stock_pivot_data(reel_width_filter, grade_id_filter, vendor_id_filter, month_filter):
+    """Build pivot table data for the stock report. Used by HTML, Excel and PDF exports."""
+    import calendar as _calendar
+
+    def _apply_filters(q, rwf, gf, vf):
+        if rwf:
+            q = q.filter(Reel.reel_width == float(rwf))
+        if gf:
+            q = q.filter(Reel.grade_id == int(gf))
+        if vf:
+            q = q.filter(Reel.vendor_id == int(vf))
+        return q
+
+    def _query_stock_at(cutoff_dt):
+        max_mov = db.session.query(
+            ReelMovement.reel_id,
+            func.max(ReelMovement.id).label('max_id')
+        ).filter(ReelMovement.timestamp <= cutoff_dt
+        ).group_by(ReelMovement.reel_id).subquery()
+
+        q = db.session.query(
+            MaterialType.name.label('material_type'),
+            GSMGrade.gsm_value.label('gsm'),
+            Vendor.name.label('vendor_name'),
+            Reel.reel_width,
+            func.sum(ReelMovement.weight_after).label('total_weight')
+        ).select_from(ReelMovement).join(
+            max_mov,
+            (ReelMovement.reel_id == max_mov.c.reel_id) &
+            (ReelMovement.id == max_mov.c.max_id)
+        ).join(Reel, ReelMovement.reel_id == Reel.id
+        ).join(Vendor, Reel.vendor_id == Vendor.id
+        ).join(MaterialType, Reel.material_type_id == MaterialType.id
+        ).join(GSMGrade, Reel.grade_id == GSMGrade.id
+        ).filter(ReelMovement.movement_type.in_(
+            ['received', 'returned_from_production', 'sent_to_production']))
+        q = _apply_filters(q, reel_width_filter, grade_id_filter, vendor_id_filter)
+        return q.group_by(
+            MaterialType.name, GSMGrade.gsm_value, Vendor.name, Reel.reel_width
+        ).all()
+
+    report_date_label = datetime.now()
+    if month_filter:
+        year, month = map(int, month_filter.split('-'))
+        last_day = _calendar.monthrange(year, month)[1]
+        cutoff = datetime(year, month, last_day, 23, 59, 59)
+        report_date_label = cutoff
+        rows = _query_stock_at(cutoff)
+    else:
+        query = db.session.query(
+            MaterialType.name.label('material_type'),
+            GSMGrade.gsm_value.label('gsm'),
+            Vendor.name.label('vendor_name'),
+            Reel.reel_width,
+            func.sum(Reel.current_weight).label('total_weight')
+        ).join(Vendor, Reel.vendor_id == Vendor.id
+        ).join(MaterialType, Reel.material_type_id == MaterialType.id
+        ).join(GSMGrade, Reel.grade_id == GSMGrade.id
+        ).filter(Reel.status == 'in_inventory')
+        query = _apply_filters(query, reel_width_filter, grade_id_filter, vendor_id_filter)
+        rows = query.group_by(
+            MaterialType.name, GSMGrade.gsm_value, Vendor.name, Reel.reel_width
+        ).all()
+
+    pivot = {}
+    col_set = set()
+    width_set = set()
+    for r in rows:
+        w = int(r.reel_width)
+        ck = f"{r.material_type}|{int(r.gsm)}|{r.vendor_name}"
+        if w not in pivot:
+            pivot[w] = {}
+        pivot[w][ck] = float(r.total_weight or 0)
+        col_set.add((r.material_type, int(r.gsm), r.vendor_name))
+        width_set.add(w)
+
+    columns = sorted(col_set, key=lambda c: (c[0], c[1], c[2]))
+    col_keys = [f"{c[0]}|{c[1]}|{c[2]}" for c in columns]
+
+    material_groups = []
+    if columns:
+        current_mat = columns[0][0]
+        start = 0
+        for i, col in enumerate(columns):
+            if col[0] != current_mat:
+                material_groups.append({'name': current_mat, 'start': start, 'span': i - start})
+                current_mat = col[0]
+                start = i
+        material_groups.append({'name': current_mat, 'start': start, 'span': len(columns) - start})
+
+    reel_widths_in_data = sorted(width_set)
+    row_totals = {w: sum(pivot.get(w, {}).values()) for w in reel_widths_in_data}
+    col_totals = {ck: sum(pivot.get(w, {}).get(ck, 0) for w in reel_widths_in_data) for ck in col_keys}
+    grand_total = sum(row_totals.values())
+
+    total_reels = Reel.query.filter_by(status='in_inventory').count()
+
+    return dict(
+        columns=columns, col_keys=col_keys, material_groups=material_groups,
+        reel_widths_in_data=reel_widths_in_data, pivot=pivot,
+        row_totals=row_totals, col_totals=col_totals, grand_total=grand_total,
+        total_reels=total_reels, report_date_label=report_date_label
+    )
 
 
 # ============================================================================
@@ -2722,6 +2901,37 @@ def upload_excel_inventory():
             material_type_map = {mt.name.lower(): mt.id for mt in MaterialType.query.filter_by(is_active=True).all()}
             grade_map = {int(g.gsm_value): g.id for g in GSMGrade.query.filter_by(is_active=True).all()}
 
+            auto_created = []  # track auto-created master records
+
+            def _get_or_create_vendor(name):
+                key = name.lower()
+                if key not in vendor_map:
+                    v = Vendor(name=name)
+                    db.session.add(v)
+                    db.session.flush()
+                    vendor_map[key] = v.id
+                    auto_created.append(f"Vendor '{name}'")
+                return vendor_map[key]
+
+            def _get_or_create_material_type(name):
+                key = name.lower()
+                if key not in material_type_map:
+                    mt = MaterialType(name=name)
+                    db.session.add(mt)
+                    db.session.flush()
+                    material_type_map[key] = mt.id
+                    auto_created.append(f"Paper Type '{name}'")
+                return material_type_map[key]
+
+            def _get_or_create_gsm(gsm_int):
+                if gsm_int not in grade_map:
+                    g = GSMGrade(name=f'{gsm_int} GSM', gsm_value=gsm_int)
+                    db.session.add(g)
+                    db.session.flush()
+                    grade_map[gsm_int] = g.id
+                    auto_created.append(f"GSM '{gsm_int}'")
+                return grade_map[gsm_int]
+
             # --- Detect format ---
             # Check cell A1 for stock sheet title or flat header
             cell_a1 = str(ws.cell(row=1, column=1).value or '').strip().lower()
@@ -2737,7 +2947,25 @@ def upload_excel_inventory():
                 if gsm_count >= 3:
                     is_stock_sheet = True
 
+            def _parse_date_ddmmyyyy(val):
+                """Parse date from DD-MM-YYYY string, datetime object, or date object."""
+                if val is None:
+                    return None
+                if isinstance(val, datetime):
+                    return val.date()
+                if hasattr(val, 'year') and hasattr(val, 'month') and hasattr(val, 'day'):
+                    return val
+                if isinstance(val, str) and val.strip():
+                    val = val.strip()
+                    for fmt in ('%d-%m-%Y', '%d/%m/%Y', '%Y-%m-%d', '%d-%m-%y', '%d/%m/%y'):
+                        try:
+                            return datetime.strptime(val, fmt).date()
+                        except ValueError:
+                            pass
+                return None
+
             success_count = 0
+            updated_count = 0
             error_rows = []
             upload_status = 'pending_approval' if session.get('role') == 'operator' else 'in_inventory'
 
@@ -2806,11 +3034,25 @@ def upload_excel_inventory():
 
                 today = _utcnow().date()
 
+                # If no date range given, scan rows 1–2 of the sheet for an embedded date
+                sheet_date = None
+                if not date_range:
+                    for scan_row in range(1, 3):
+                        for scan_col in range(1, ws.max_column + 1):
+                            parsed = _parse_date_ddmmyyyy(ws.cell(row=scan_row, column=scan_col).value)
+                            if parsed:
+                                sheet_date = parsed
+                                break
+                        if sheet_date:
+                            break
+
                 def _pick_date():
-                    """Pick a random date from range, or today."""
+                    """Pick date from form range, sheet header, or today."""
                     if date_range:
                         d_from, d_to, total_days = date_range
                         return d_from + timedelta(days=_random.randint(0, total_days))
+                    if sheet_date:
+                        return sheet_date
                     return today
 
                 # Process data rows (row 5 onwards)
@@ -2840,20 +3082,9 @@ def upload_excel_inventory():
                             gsm_int = col_gsm[col]
                             ven_name = col_vendor[col]
 
-                            mt_id = material_type_map.get(mat_name.lower())
-                            if not mt_id:
-                                error_rows.append(f"Row {row_num}, Col {col}: Paper Type '{mat_name}' not found")
-                                continue
-
-                            g_id = grade_map.get(gsm_int)
-                            if not g_id:
-                                error_rows.append(f"Row {row_num}, Col {col}: GSM '{gsm_int}' not found")
-                                continue
-
-                            v_id = vendor_map.get(ven_name.lower())
-                            if not v_id:
-                                error_rows.append(f"Row {row_num}, Col {col}: Vendor '{ven_name}' not found")
-                                continue
+                            mt_id = _get_or_create_material_type(mat_name)
+                            g_id = _get_or_create_gsm(gsm_int)
+                            v_id = _get_or_create_vendor(ven_name)
 
                             reel_id = f"BULK-{next_id:05d}"
                             next_id += 1
@@ -2909,28 +3140,7 @@ def upload_excel_inventory():
                         pass
                 next_id = max_bulk + 1
 
-                def _parse_date_ddmmyyyy(val):
-                    """Parse date from DD-MM-YYYY string, datetime object, or date object."""
-                    if val is None:
-                        return None
-                    if isinstance(val, datetime):
-                        return val.date()
-                    if hasattr(val, 'year') and hasattr(val, 'month') and hasattr(val, 'day'):
-                        return val
-                    if isinstance(val, str) and val.strip():
-                        val = val.strip()
-                        # Try DD-MM-YYYY first
-                        try:
-                            return datetime.strptime(val, '%d-%m-%Y').date()
-                        except ValueError:
-                            pass
-                        # Fallback to YYYY-MM-DD
-                        try:
-                            return datetime.strptime(val, '%Y-%m-%d').date()
-                        except ValueError:
-                            pass
-                    return None
-
+                date_defaulted_count = 0
                 for row_num, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
                     if not row or not any(row):
                         continue
@@ -2951,30 +3161,23 @@ def upload_excel_inventory():
                             error_rows.append(f"Row {row_num}: Missing required fields (Vendor, Paper Type, Reel Weight)")
                             continue
 
-                        # Parse date received (default to today)
+                        # Parse date received — fallback to invoice date, then today
                         date_received = _parse_date_ddmmyyyy(date_val)
                         if date_received is None:
+                            date_received = _parse_date_ddmmyyyy(invoice_date_val)
+                        if date_received is None:
                             date_received = _utcnow().date()
+                            date_defaulted_count += 1
 
                         # Parse invoice date
                         parsed_invoice_date = _parse_date_ddmmyyyy(invoice_date_val)
 
-                        v_id = vendor_map.get(vendor_name.lower())
-                        if not v_id:
-                            error_rows.append(f"Row {row_num}: Vendor '{vendor_name}' not found")
-                            continue
-
-                        mt_id = material_type_map.get(material_type_name.lower())
-                        if not mt_id:
-                            error_rows.append(f"Row {row_num}: Paper Type '{material_type_name}' not found")
-                            continue
+                        v_id = _get_or_create_vendor(vendor_name)
+                        mt_id = _get_or_create_material_type(material_type_name)
 
                         if gsm_val:
                             gsm_int = int(float(gsm_val))
-                            g_id = grade_map.get(gsm_int)
-                            if not g_id:
-                                error_rows.append(f"Row {row_num}: GSM value '{gsm_int}' not found")
-                                continue
+                            g_id = _get_or_create_gsm(gsm_int)
                         else:
                             error_rows.append(f"Row {row_num}: Missing Paper Grade (GSM)")
                             continue
@@ -2993,8 +3196,28 @@ def upload_excel_inventory():
 
                         # Use provided Reel ID or auto-generate
                         if reel_id_val:
-                            if Reel.query.filter_by(reel_id_number=reel_id_val).first():
-                                error_rows.append(f"Row {row_num}: Reel ID '{reel_id_val}' already exists")
+                            existing_reel = Reel.query.filter_by(reel_id_number=reel_id_val).first()
+                            if existing_reel:
+                                # UPDATE path — overwrite descriptor fields
+                                existing_reel.vendor_id = v_id
+                                existing_reel.material_type_id = mt_id
+                                existing_reel.grade_id = g_id
+                                existing_reel.reel_width = reel_width
+                                existing_reel.invoice_number = invoice_num
+                                existing_reel.invoice_date = parsed_invoice_date
+                                existing_reel.date_received = date_received
+                                existing_reel.notes = notes_val
+                                # Reset both weights only if reel hasn't been used in production
+                                if existing_reel.current_weight == existing_reel.initial_weight:
+                                    existing_reel.initial_weight = reel_weight
+                                    existing_reel.current_weight = reel_weight
+                                else:
+                                    existing_reel.initial_weight = reel_weight
+                                    # current_weight left unchanged — reel is partially used
+                                db.session.flush()
+                                log_audit('UPDATE', 'reel', record_id=existing_reel.id,
+                                          description=f'Reel {reel_id_val} updated via bulk upload')
+                                updated_count += 1
                                 continue
                             reel_id = reel_id_val
                         else:
@@ -3039,9 +3262,24 @@ def upload_excel_inventory():
             db.session.commit()
 
             format_name = 'stock sheet' if is_stock_sheet else 'flat'
-            if success_count > 0:
-                log_audit('CREATE', 'reel', description=f'Bulk uploaded {success_count} reels from Excel ({format_name} format)')
-                flash(f'Successfully uploaded {success_count} reels from {format_name} format!', 'success')
+            if success_count > 0 or updated_count > 0:
+                log_audit('CREATE', 'reel', description=f'Bulk uploaded {success_count} new, {updated_count} updated reels from Excel ({format_name} format)')
+                parts = []
+                if success_count:
+                    parts.append(f'{success_count} new reels added')
+                if updated_count:
+                    parts.append(f'{updated_count} existing reels updated')
+                flash(f'Upload complete: {", ".join(parts)}.', 'success')
+            if auto_created:
+                flash(f'Auto-created {len(auto_created)} new master record(s): {", ".join(auto_created)}', 'info')
+
+            if date_defaulted_count > 0:
+                flash(
+                    f'{date_defaulted_count} row(s) had missing or unrecognised dates — '
+                    f"today's date ({_utcnow().date()}) was used. "
+                    f'These reels will not appear in historical month reports for earlier months.',
+                    'warning'
+                )
 
             if error_rows:
                 error_msg = f'{len(error_rows)} cell(s) had errors: ' + '; '.join(error_rows[:5])
@@ -3425,11 +3663,14 @@ def export_stock_report():
     gtc.font = Font(bold=True, size=11, color="FFFFFF")
     gtc.fill = total_fill; gtc.alignment = right_align; gtc.border = thin_border
 
-    # Column widths
-    ws.column_dimensions['A'].width = 10
-    for col_idx in range(len(columns)):
-        ws.column_dimensions[get_column_letter(COL_START + col_idx)].width = 10
-    ws.column_dimensions[get_column_letter(total_col)].width = 12
+    # Auto-fit every column to its widest cell content
+    for col_cells in ws.columns:
+        max_len = 0
+        col_letter = get_column_letter(col_cells[0].column)
+        for cell in col_cells:
+            if cell.value is not None:
+                max_len = max(max_len, len(str(cell.value)))
+        ws.column_dimensions[col_letter].width = max(max_len + 2, 5)
 
     ws.freeze_panes = 'B6'
     ws.sheet_properties.pageSetUpPr = openpyxl.worksheet.properties.PageSetupProperties(fitToPage=True)
@@ -3443,6 +3684,75 @@ def export_stock_report():
     filename = f"quickpack_stock_report_{now.strftime('%Y%m%d')}.xlsx"
     return send_file(output, as_attachment=True, download_name=filename,
                      mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+
+# ============================================================================
+# PDF STOCK REPORT EXPORT
+# ============================================================================
+
+@app.route('/reports/stock/export/pdf', methods=['POST'])
+@login_required
+def export_stock_report_pdf():
+    """Export the overall stock report as a PDF file using xhtml2pdf."""
+    from xhtml2pdf import pisa
+    from io import BytesIO
+
+    reel_width_filter = request.form.get('reel_width', '')
+    grade_id_filter   = request.form.get('grade_id', '')
+    vendor_id_filter  = request.form.get('vendor_id', '')
+    month_filter      = request.form.get('report_month', '')
+
+    data = _build_stock_pivot_data(reel_width_filter, grade_id_filter, vendor_id_filter, month_filter)
+
+    # --- Layout calculation: per-column widths sized to content ---
+    CHAR_MM        = 1.5   # mm per character at ~6px font
+    COL_PADDING_MM = 2.0   # total left+right padding per cell
+    REEL_COL_MM    = 12    # reel width labels are 3–4 chars (e.g. "1050")
+    PAGE_HEIGHT_MM = 297
+    MARGIN_MM      = 10    # total horizontal margin (5mm each side)
+
+    # Per-column widths: sized to widest content (data, totals, headers)
+    col_widths_mm = []
+    for col_i, ck in enumerate(data['col_keys']):
+        max_len = 0
+        for w in data['reel_widths_in_data']:
+            val = data['pivot'].get(w, {}).get(ck, 0)
+            if val > 0:
+                max_len = max(max_len, len(str(int(val))))
+        ct = data['col_totals'].get(ck, 0)
+        if ct > 0:
+            max_len = max(max_len, len(str(int(ct))))
+        _, gsm_val, vendor_name = data['columns'][col_i]
+        max_len = max(max_len, len(str(int(gsm_val))), len(vendor_name[:5]))
+        col_widths_mm.append(round(max(8.0, max_len * CHAR_MM + COL_PADDING_MM), 1))
+
+    grand_total_len = len(str(int(data['grand_total']))) if data['grand_total'] else 5
+    TOTAL_COL_MM = max(12.0, round(grand_total_len * CHAR_MM + COL_PADDING_MM + 2, 1))
+
+    total_data_mm = sum(col_widths_mm)
+    page_width_mm = max(297, REEL_COL_MM + total_data_mm + TOTAL_COL_MM + MARGIN_MM)
+    min_col_w = min(col_widths_mm) if col_widths_mm else 10
+    font_size_px = 7 if min_col_w >= 13 else 6 if min_col_w >= 10 else 5
+
+    html = render_template('stock_report_pdf.html',
+        month_filter=month_filter,
+        now=datetime.now(),
+        page_width_mm=page_width_mm,
+        page_height_mm=PAGE_HEIGHT_MM,
+        col_widths_mm=col_widths_mm,
+        reel_col_mm=REEL_COL_MM,
+        total_col_mm=TOTAL_COL_MM,
+        font_size_px=font_size_px,
+        **data
+    )
+
+    pdf_buffer = BytesIO()
+    pisa.CreatePDF(html, dest=pdf_buffer)
+    pdf_buffer.seek(0)
+
+    filename = f"quickpack_stock_{datetime.now().strftime('%Y%m%d')}.pdf"
+    return send_file(pdf_buffer, mimetype='application/pdf',
+                     as_attachment=True, download_name=filename)
 
 
 # ============================================================================

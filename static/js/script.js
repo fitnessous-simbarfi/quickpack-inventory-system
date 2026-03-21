@@ -42,10 +42,14 @@ function initTooltips() {
 function autoDismissAlerts() {
     const alerts = document.querySelectorAll('.alert:not(.alert-permanent)');
     alerts.forEach(function(alert) {
+        // Errors and warnings stay until manually closed
+        if (alert.classList.contains('alert-danger') || alert.classList.contains('alert-warning')) {
+            return;
+        }
         setTimeout(function() {
             const bsAlert = new bootstrap.Alert(alert);
             bsAlert.close();
-        }, 5000); // 5 seconds
+        }, 5000);
     });
 }
 

@@ -1,70 +1,81 @@
 <!DOCTYPE html>
 <html>
-
 <head>
     <meta charset="UTF-8">
     <title>Overall Stock Report</title>
     <style>
         @page {
-            size: landscape;
-            margin: 1cm;
+            size: {{ page_width_mm }}mm {{ page_height_mm }}mm;
+            margin: 5mm;
         }
 
         body {
             font-family: Helvetica, Arial, sans-serif;
-            font-size: 10px;
+            font-size: {{ font_size_px }}px;
+            margin: 0;
+            padding: 0;
+        }
+
+        .header-block {
+            margin-bottom: 4mm;
+            overflow: hidden;
         }
 
         h1 {
-            font-size: 16px;
-            margin-bottom: 5px;
+            font-size: {{ font_size_px + 5 }}px;
+            margin: 0 0 1mm 0;
+            padding: 0;
         }
 
-        p {
-            font-size: 12px;
-            color: #666;
-            margin-bottom: 15px;
+        .subtitle {
+            font-size: {{ font_size_px + 1 }}px;
+            color: #555;
+            margin: 0 0 3mm 0;
+        }
+
+        .summary-right {
+            float: right;
+            text-align: right;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 9px;
+            font-size: {{ font_size_px }}px;
             table-layout: fixed;
         }
 
-        th,
-        td {
-            border: 1px solid #999;
-            padding: 3px 2px;
+        th, td {
+            border: 0.3pt solid #999;
+            padding: 1pt 1pt;
             text-align: right;
-            overflow: hidden;
             white-space: nowrap;
+            overflow: hidden;
         }
 
         th.corner-cell {
             text-align: center;
             background-color: #f0f0f0;
-            width: 50px;
+            font-weight: bold;
+            width: {{ reel_col_mm }}mm;
         }
 
         th.mat-header {
             text-align: center;
             color: #fff;
-            background-color: #555;
             font-weight: bold;
         }
 
         th.gsm-header {
             text-align: center;
             background-color: #D9E2F3;
+            font-weight: bold;
         }
 
         th.vendor-header {
             text-align: center;
             background-color: #E2EFDA;
-            font-size: 8px;
-            /* Smaller font for vendor names */
+            font-size: {{ font_size_px - 1 }}px;
         }
 
         .width-cell {
@@ -78,88 +89,57 @@
             background-color: #333;
             color: #fff;
             font-weight: bold;
+            text-align: right;
+            width: {{ total_col_mm }}mm;
         }
 
         .row-total {
-            background-color: #eee;
+            background-color: #e8e8e8;
             font-weight: bold;
+            text-align: right;
+            width: {{ total_col_mm }}mm;
         }
 
-        .info-box {
-            margin-bottom: 10px;
-            padding: 5px;
-            border: 1px solid #ccc;
-            background: #f9f9f9;
-        }
-
-
-        /* Material type color classes */
-        .mat-b-test-liner {
-            background-color: #7B2D8E !important;
-        }
-
-        .mat-brown-kraft {
-            background-color: #8B4513 !important;
-        }
-
-        .mat-flower-kraft {
-            background-color: #CC5599 !important;
-        }
-
-        .mat-flutting {
-            background-color: #B8860B !important;
-        }
-
-        .mat-kore-kraft {
-            background-color: #2E8B57 !important;
-        }
-
-        .mat-kraft-liner {
-            background-color: #2E5090 !important;
-        }
-
-        .mat-nyati-kraft {
-            background-color: #4682B4 !important;
-        }
-
-        .mat-test-liner {
-            background-color: #A0522D !important;
-        }
-
-        .mat-white-kraft {
-            background-color: #6B8E23 !important;
-        }
-
-        .mat-wttl {
-            background-color: #556B2F !important;
+        .footer {
+            margin-top: 3mm;
+            font-size: {{ font_size_px - 1 }}px;
+            color: #aaa;
         }
     </style>
 </head>
-
 <body>
-    <div style="float: right; text-align: right;">
-        <span style="font-weight:bold; font-size: 12px;">Total Weight: {{ grand_total|comma }} kg</span><br>
-        <span style="font-size: 10px;">Total Reels: {{ total_reels }}</span>
+    <div class="header-block">
+        <div class="summary-right">
+            <strong style="font-size: {{ font_size_px + 3 }}px;">{{ grand_total|int }} kg</strong><br>
+            <span>{{ total_reels }} reels in inventory</span>
+        </div>
+        <h1>QUICKPACK LIMITED &mdash; OVERALL STOCK REPORT</h1>
+        <div class="subtitle">
+            {% if month_filter %}
+            Stock Sheet for {{ report_date_label.strftime('%B %Y') }}
+            {% else %}
+            As at {{ now.strftime('%d %B %Y') }}
+            {% endif %}
+        </div>
     </div>
-
-    <h1>QUICKPACK LIMITED - OVERALL STOCK REPORT</h1>
-    <p>
-        {% if month_filter %}
-        Stock Sheet for {{ report_date_label.strftime('%B %Y') }}
-        {% else %}
-        Generated on {{ now.strftime('%d %B %Y') }}
-        {% endif %}
-    </p>
 
     {% if columns %}
     <table>
+        <colgroup>
+            <col style="width: {{ reel_col_mm }}mm;">
+            {% for w in col_widths_mm %}
+            <col style="width: {{ w }}mm;">
+            {% endfor %}
+            <col style="width: {{ total_col_mm }}mm;">
+        </colgroup>
         <thead>
+            {% set mat_colors = ['#2E5090','#8B4513','#2E8B57','#B8860B','#A0522D','#7B2D8E','#4682B4','#CC5599','#6B8E23','#556B2F','#C0392B','#1A7A6E'] %}
             <tr>
                 <th class="corner-cell" rowspan="3">Width</th>
                 {% for mg in material_groups %}
-                <th class="mat-header mat-{{ mg.name|lower|replace(' ', '-') }}" colspan="{{ mg.span }}">
-                    {{ mg.name|upper }}
-                </th>
+                <th class="mat-header"
+                    style="background-color: {{ mat_colors[loop.index0 % mat_colors|length] }};"
+                    colspan="{{ mg.span }}">{{ mg.name|upper }}</th>
                 {% endfor %}
                 <th class="total-header" rowspan="3">TOTAL</th>
             </tr>
@@ -170,7 +150,7 @@
             </tr>
             <tr>
                 {% for col in columns %}
-                <th class="vendor-header">{{ col[2][:8] }}</th> <!-- Truncate vendor name for space -->
+                <th class="vendor-header">{{ col[2][:5] }}</th>
                 {% endfor %}
             </tr>
         </thead>
@@ -180,38 +160,29 @@
                 <td class="width-cell">{{ w }}</td>
                 {% for ck in col_keys %}
                 {% set val = pivot.get(w, {}).get(ck, 0) %}
-                <td>
-                    {% if val > 0 %}{{ "{:,.0f}".format(val) }}{% endif %}
-                </td>
+                <td>{% if val > 0 %}{{ val|int }}{% endif %}</td>
                 {% endfor %}
-                <td class="row-total">
-                    {{ "{:,.0f}".format(row_totals.get(w, 0)) }}
-                </td>
+                <td class="row-total">{{ row_totals.get(w, 0)|int }}</td>
             </tr>
             {% endfor %}
-            <!-- Totals -->
             <tr>
                 <td class="total-cell">TOTAL</td>
                 {% for ck in col_keys %}
                 <td class="total-cell">
-                    {% if col_totals.get(ck, 0) > 0 %}
-                    {{ "{:,.0f}".format(col_totals.get(ck, 0)) }}
-                    {% endif %}
+                    {% if col_totals.get(ck, 0) > 0 %}{{ col_totals.get(ck, 0)|int }}{% endif %}
                 </td>
                 {% endfor %}
-                <td class="total-cell">{{ "{:,.0f}".format(grand_total) }}</td>
+                <td class="total-cell">{{ grand_total|int }}</td>
             </tr>
         </tbody>
     </table>
     {% else %}
-    <div class="info-box">
-        No stock data available to display.
-    </div>
+    <p>No stock data available to display.</p>
     {% endif %}
 
-    <div style="margin-top: 20px; font-size: 8px; color: #999;">
-        Page 1 of 1 (Note: If columns exceed page width, adjust date range or filters)
+    <div class="footer">
+        Generated by Quickpack Inventory System &bull; {{ now.strftime('%d %B %Y %H:%M') }}
+        &bull; Page width: {{ page_width_mm }}mm &bull; {{ columns|length }} columns
     </div>
 </body>
-
 </html>

@@ -72,7 +72,7 @@
 
     .pivot-wrapper {
         overflow-x: auto;
-        max-width: 100%;
+        max-width: calc(100vw - 40px);
     }
 
     /* Change highlighting - stock added (green) */
@@ -243,6 +243,28 @@
                         </a>
                     </div>
                 </form>
+                {% if columns %}
+                <div class="d-flex gap-2 mt-2">
+                    <form method="POST" action="{{ url_for('export_stock_report') }}" class="m-0" target="_blank">
+                        <input type="hidden" name="reel_width" value="{{ reel_width_filter }}">
+                        <input type="hidden" name="grade_id" value="{{ grade_id_filter }}">
+                        <input type="hidden" name="vendor_id" value="{{ vendor_id_filter }}">
+                        <input type="hidden" name="report_month" value="{{ month_filter }}">
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-file-earmark-excel"></i> Export Excel
+                        </button>
+                    </form>
+                    <form method="POST" action="{{ url_for('export_stock_report_pdf') }}" class="m-0" target="_blank">
+                        <input type="hidden" name="reel_width" value="{{ reel_width_filter }}">
+                        <input type="hidden" name="grade_id" value="{{ grade_id_filter }}">
+                        <input type="hidden" name="vendor_id" value="{{ vendor_id_filter }}">
+                        <input type="hidden" name="report_month" value="{{ month_filter }}">
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-file-earmark-pdf"></i> Export PDF
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -264,7 +286,7 @@
             <div class="card-body py-2">
                 <h6 class="mb-0">Total Weight</h6>
                 <h3 class="mb-0">
-                    {{ grand_total|comma }} kg
+                    {{ grand_total|to_tons }} t
                     {% if month_filter and prev_grand_total != grand_total %}
                     <small class="fs-6">
                         ({% if grand_total > prev_grand_total %}+{% endif %}{{ (grand_total - prev_grand_total)|comma
@@ -291,26 +313,13 @@
         <div class="card">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                 <span><i class="bi bi-grid-3x3"></i> QUICKPACK LIMITED - DAILY STOCK SHEET</span>
-                <div class="d-flex align-items-center gap-3">
-                    <small>
-                        {% if month_filter %}
-                        {{ now.strftime('%B %Y') }}
-                        {% else %}
-                        As at {{ now.strftime('%d %B %Y') }}
-                        {% endif %}
-                    </small>
-                    {% if columns %}
-                    <form method="POST" action="{{ url_for('export_stock_report') }}" class="d-inline" target="_blank">
-                        <input type="hidden" name="reel_width" value="{{ reel_width_filter }}">
-                        <input type="hidden" name="grade_id" value="{{ grade_id_filter }}">
-                        <input type="hidden" name="vendor_id" value="{{ vendor_id_filter }}">
-                        <input type="hidden" name="report_month" value="{{ month_filter }}">
-                        <button type="submit" class="btn btn-sm btn-success">
-                            <i class="bi bi-file-earmark-excel"></i> Export Excel
-                        </button>
-                    </form>
+                <small>
+                    {% if month_filter %}
+                    {{ now.strftime('%B %Y') }}
+                    {% else %}
+                    As at {{ now.strftime('%d %B %Y') }}
                     {% endif %}
-                </div>
+                </small>
             </div>
             <div class="card-body p-2">
                 {% if columns %}
@@ -320,8 +329,10 @@
                         <thead>
                             <tr>
                                 <th class="corner-cell" rowspan="3" style="min-width:80px;">Reel Width</th>
+                                {% set mat_colors = ['#2E5090','#8B4513','#2E8B57','#B8860B','#A0522D','#7B2D8E','#4682B4','#CC5599','#6B8E23','#556B2F','#C0392B','#1A7A6E'] %}
                                 {% for mg in material_groups %}
-                                <th class="mat-header mat-{{ mg.name|lower|replace(' ', '-') }}"
+                                <th class="mat-header"
+                                    style="background-color: {{ mat_colors[loop.index0 % mat_colors|length] }};"
                                     colspan="{{ mg.span }}">
                                     {{ mg.name|upper }}
                                 </th>
@@ -354,7 +365,7 @@
                                 {% set d = diff.get(w, {}).get(ck) %}
                                 <td class="data-cell {% if d is not none and d %}{% if d > 0 %}cell-added{% else %}cell-used{% endif %}{% endif %}"
                                     {% if d
-                                    %}title="Previous: {{ (val - d)|comma }} kg | Change: {{ '+' if d > 0 else '' }}{{ d|comma }} kg"
+                                    %}title="Previous: {{ ((val - d)/1000)|round|int }} t | Change: {{ '+' if d > 0 else '' }}{{ (d/1000)|round|int }} t"
                                     {% endif %}>
                                     {% if val > 0 %}{{ val|comma }}{% endif %}
                                     {% if d %}<span

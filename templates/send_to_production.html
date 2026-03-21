@@ -69,7 +69,7 @@
                                     <th>Paper Type</th>
                                     <th>GSM</th>
                                     <th>Width</th>
-                                    <th class="text-end">Weight (kg)</th>
+                                    <th class="text-end">Weight (t)</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -89,7 +89,7 @@
                                     <td>{{ reel.material_type.name }}</td>
                                     <td>{{ reel.grade.gsm_value|int }}</td>
                                     <td>{{ reel.reel_width|int }} mm</td>
-                                    <td class="text-end">{{ "%.2f"|format(reel.current_weight) }}</td>
+                                    <td class="text-end">{{ reel.current_weight|to_tons }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -172,7 +172,7 @@ function confirmSend() {
     if (!selected) return false;
     const reelId = selected.getAttribute('data-id');
     const weight = selected.getAttribute('data-weight');
-    return confirm('Send Reel ' + reelId + ' (' + weight + ' kg) to production?');
+    return confirm('Send Reel ' + reelId + ' (' + Math.round(weight / 1000) + ' t) to production?');
 }
 </script>
 {% endblock %}
