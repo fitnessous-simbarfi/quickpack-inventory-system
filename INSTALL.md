@@ -248,7 +248,63 @@ This ensures the inventory system starts automatically when the machine boots up
 
 ---
 
-## Step 8: Create User Accounts
+## Step 8: Create Desktop Shortcuts
+
+### On the Server Machine (the machine running the app)
+
+1. Right-click on the Desktop and select **New > Shortcut**
+2. In the location field, type:
+   ```
+   http://localhost:5000
+   ```
+3. Click **Next**
+4. Name it: `Quickpack Inventory`
+5. Click **Finish**
+
+The shortcut will open in your default browser. Double-click it any time to open the system.
+
+> Tip: To make it look nicer, right-click the shortcut > Properties > Change Icon, and pick a suitable icon from `shell32.dll`.
+
+---
+
+### On Other Machines on the Network
+
+Each other machine just needs a shortcut or browser bookmark pointing to the server's IP address.
+
+#### Find the Server's IP Address (do this on the server machine)
+
+Open Command Prompt and run:
+```
+ipconfig
+```
+Look for **IPv4 Address** under your active network adapter. It will look like `192.168.x.x` or `10.x.x.x`.
+
+Write this IP down — you will use it for all other machines.
+
+#### Create a Desktop Shortcut on Each Other Machine
+
+1. On the other machine, right-click the Desktop > **New > Shortcut**
+2. In the location field, enter:
+   ```
+   http://192.168.x.x:5000
+   ```
+   (Replace `192.168.x.x` with the actual server IP address)
+3. Click **Next**
+4. Name it: `Quickpack Inventory`
+5. Click **Finish**
+
+#### Or Add a Browser Bookmark
+
+1. Open Chrome, Edge, or any browser
+2. Go to `http://192.168.x.x:5000`
+3. Press **Ctrl + D** to bookmark the page
+4. Name it `Quickpack Inventory` and save to the Bookmarks Bar
+
+> Note: If the server machine's IP address changes (uncommon on office networks), you will need to update the shortcut. To prevent this, ask your IT person to assign the server a static/fixed IP address.
+
+---
+
+## Step 9: Create User Accounts
 
 1. Log in as admin at http://localhost:5000
 2. Go to **Users** in the navigation menu
