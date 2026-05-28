@@ -286,7 +286,7 @@
             <div class="card-body py-2">
                 <h6 class="mb-0">Total Weight</h6>
                 <h3 class="mb-0">
-                    {{ grand_total|to_tons }} t
+                    {{ grand_total|to_tons }} kg
                     {% if month_filter and prev_grand_total != grand_total %}
                     <small class="fs-6">
                         ({% if grand_total > prev_grand_total %}+{% endif %}{{ (grand_total - prev_grand_total)|comma
@@ -365,7 +365,7 @@
                                 {% set d = diff.get(w, {}).get(ck) %}
                                 <td class="data-cell {% if d is not none and d %}{% if d > 0 %}cell-added{% else %}cell-used{% endif %}{% endif %}"
                                     {% if d
-                                    %}title="Previous: {{ ((val - d)/1000)|round|int }} t | Change: {{ '+' if d > 0 else '' }}{{ (d/1000)|round|int }} t"
+                                    %}title="Previous: {{ (val - d)|round|int }} kg | Change: {{ '+' if d > 0 else '' }}{{ d|round|int }} kg"
                                     {% endif %}>
                                     {% if val > 0 %}{{ val|comma }}{% endif %}
                                     {% if d %}<span

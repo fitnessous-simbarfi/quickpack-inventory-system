@@ -59,7 +59,7 @@
                                 <td>{{ reel.material_type.name }}</td>
                                 <td>{{ reel.grade.gsm_value|int }}</td>
                                 <td>{{ reel.reel_width|int }}</td>
-                                <td><strong>{{ reel.initial_weight|to_tons }} t</strong></td>
+                                <td><strong>{{ reel.initial_weight|to_tons }} kg</strong></td>
                                 <td>{{ reel.invoice_number or '-' }}</td>
                                 <td>{{ reel.received_by_user.full_name if reel.received_by_user else 'Unknown' }}</td>
                                 <td>
@@ -136,7 +136,7 @@
                                 <td>{{ reel.material_type.name }}</td>
                                 <td>{{ reel.grade.gsm_value|int }}</td>
                                 <td>{{ reel.reel_width|int }}</td>
-                                <td><strong>{{ reel.current_weight|to_tons }} t</strong></td>
+                                <td><strong>{{ reel.current_weight|to_tons }} kg</strong></td>
                                 <td>{{ reel.received_by_user.full_name if reel.received_by_user else 'Unknown' }}</td>
                                 <td>
                                     <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
@@ -211,13 +211,13 @@
                                 <td>{{ item.reel.vendor.name }}</td>
                                 <td>{{ item.reel.material_type.name }}</td>
                                 <td>{{ item.reel.grade.gsm_value|int }}</td>
-                                <td>{{ item.reel.current_weight|to_tons }} t</td>
-                                <td><strong class="text-danger">{{ item.weight_used|to_tons }} t</strong></td>
+                                <td>{{ item.reel.current_weight|to_tons }} kg</td>
+                                <td><strong class="text-danger">{{ item.weight_used|to_tons }} kg</strong></td>
                                 <td>
                                     {% if item.remaining <= 0 %}
                                     <span class="badge bg-danger">Consumed</span>
                                     {% else %}
-                                    <strong class="text-success">{{ item.remaining|to_tons }} t</strong>
+                                    <strong class="text-success">{{ item.remaining|to_tons }} kg</strong>
                                     {% endif %}
                                 </td>
                                 <td>{{ item.performed_by }}</td>

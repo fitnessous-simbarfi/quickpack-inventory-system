@@ -20,6 +20,9 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 
+    <!-- CSRF token — read by the JS snippet below and injected into every form -->
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
     {% block extra_css %}{% endblock %}
 </head>
 
@@ -206,6 +209,25 @@
 
     <!-- Custom JavaScript -->
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+    <!-- CSRF auto-inject: adds the CSRF token as a hidden field to every form on the page -->
+    <script>
+    (function () {
+        var token = document.querySelector('meta[name="csrf-token"]');
+        if (!token) return;
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('form').forEach(function (form) {
+                if (form.method.toLowerCase() !== 'post') return;
+                if (form.querySelector('input[name="csrf_token"]')) return; // already present
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'csrf_token';
+                input.value = token.getAttribute('content');
+                form.appendChild(input);
+            });
+        });
+    })();
+    </script>
 
     {% block extra_js %}{% endblock %}
 </body>

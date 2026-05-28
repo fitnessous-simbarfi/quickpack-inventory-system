@@ -572,6 +572,124 @@ canvas {
 }
 
 /* ============================================================================
+   REEL TABLE — collapsible card + status badges
+   ============================================================================ */
+
+/* Section header rows that act as collapse toggles */
+.reel-section-header {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+.reel-section-header:hover {
+    background-color: var(--brand-surface-2);
+}
+
+/* Chevron flip transitions */
+.transition-icon {
+    transition: transform 0.2s ease;
+}
+
+/* Reel table — tighter, uppercase headers */
+.reel-table thead th {
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--brand-text-muted);
+    padding: 0.65rem 0.875rem;
+    background-color: var(--brand-surface);
+    border-bottom: 2px solid var(--brand-border);
+}
+
+.reel-table tbody td {
+    padding: 0.6rem 0.875rem;
+    vertical-align: middle;
+    font-size: 0.85rem;
+}
+
+/* Muted secondary columns */
+.text-muted-col {
+    color: var(--brand-text-muted);
+}
+
+/* Reel ID link */
+.reel-id-link {
+    color: var(--brand-navy);
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+.reel-id-link:hover {
+    color: var(--brand-accent);
+}
+
+/* GSM badge — neutral slate pill */
+.reel-gsm-badge {
+    background-color: var(--brand-surface-2);
+    color: var(--brand-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+/* Semantic status badges */
+.reel-status-inventory {
+    background-color: #dcfce7;
+    color: #166534;
+}
+.reel-status-production {
+    background-color: #fef9c3;
+    color: #854d0e;
+}
+.reel-status-consumed {
+    background-color: #f1f5f9;
+    color: #64748b;
+}
+.reel-status-pending {
+    background-color: #e0f2fe;
+    color: #075985;
+}
+
+/* Collapse toggle button in card header */
+.reel-collapse-btn {
+    border-color: rgba(255,255,255,0.4) !important;
+    color: #fff !important;
+    padding: 0.25rem 0.5rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+.reel-collapse-btn:hover {
+    background-color: rgba(255,255,255,0.15) !important;
+}
+
+/* Pagination inside the primary card header */
+.reel-header-pagination .page-link {
+    background-color: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.25);
+    color: #fff;
+    font-size: 0.78rem;
+    padding: 0.25rem 0.55rem;
+    min-width: 30px;
+    text-align: center;
+}
+.reel-header-pagination .page-link:hover {
+    background-color: rgba(255,255,255,0.25);
+    color: #fff;
+    border-color: rgba(255,255,255,0.4);
+}
+.reel-header-pagination .page-item.active .page-link {
+    background-color: var(--brand-accent);
+    border-color: var(--brand-accent);
+    color: #fff;
+    font-weight: 700;
+}
+.reel-header-pagination .page-item.disabled .page-link {
+    background-color: transparent;
+    color: rgba(255,255,255,0.35);
+    border-color: rgba(255,255,255,0.15);
+}
+
+/* ============================================================================
    PRINT STYLES
    ============================================================================ */
 

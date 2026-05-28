@@ -8,7 +8,7 @@
         <div class="d-flex justify-content-between align-items-center">
             <div>
                 <h2><i class="bi bi-vinyl"></i> Reel Inventory</h2>
-                <p class="text-muted">View and manage all reels</p>
+                <p class="text-muted mb-0">View and manage all reels</p>
             </div>
             {% if session.role in ['admin', 'manager', 'operator'] %}
             <a href="{{ url_for('add_reel') }}" class="btn btn-success">
@@ -31,7 +31,10 @@
                 {% if gsm_pie_data %}
                 <canvas id="gsmPieChart" style="max-height: 260px;"></canvas>
                 {% else %}
-                <div class="text-muted"><i class="bi bi-info-circle"></i> No inventory data</div>
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-pie-chart" style="font-size:2.5rem; opacity:.2;"></i>
+                    <p class="mt-2 mb-0 small">No inventory data</p>
+                </div>
                 {% endif %}
             </div>
         </div>
@@ -76,7 +79,7 @@
                                     {% set pct = (weight / max_weight * 100)|round(0)|int %}
                                     <div class="progress-bar {% if loop.index == 1 %}bg-success{% elif loop.index <= 3 %}bg-primary{% else %}bg-secondary{% endif %}"
                                          style="width: {{ pct }}%;" role="progressbar">
-                                        {{ weight|to_tons }} t
+                                        {{ weight|to_tons }} kg
                                     </div>
                                 </div>
                             </td>
@@ -85,7 +88,9 @@
                     </tbody>
                 </table>
                 {% else %}
-                <div class="p-3 text-muted"><i class="bi bi-info-circle"></i> No inventory data available</div>
+                <div class="p-4 text-center text-muted">
+                    <i class="bi bi-info-circle"></i> No inventory data available
+                </div>
                 {% endif %}
             </div>
         </div>
@@ -129,186 +134,295 @@
 <div class="row mb-3">
     <div class="col-12">
         <div class="card">
-            <div class="card-body">
-                <form method="GET" action="{{ url_for('reels') }}" class="row g-3">
-                    <div class="col-md-2">
-                        <label for="status" class="form-label">Status</label>
-                        <select class="form-select" id="status" name="status">
-                            <option value="">All Statuses</option>
-                            <option value="in_inventory" {% if request.args.get('status') == 'in_inventory' %}selected{% endif %}>In Inventory</option>
-                            <option value="in_production" {% if request.args.get('status') == 'in_production' %}selected{% endif %}>In Production</option>
-                            <option value="consumed" {% if request.args.get('status') == 'consumed' %}selected{% endif %}>Consumed</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label for="vendor_id" class="form-label">Vendor</label>
-                        <select class="form-select" id="vendor_id" name="vendor_id">
-                            <option value="">All Vendors</option>
-                            {% for v in vendors %}
-                            <option value="{{ v.id }}" {% if request.args.get('vendor_id') == v.id|string %}selected{% endif %}>{{ v.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label for="material_type_id" class="form-label">Paper Type</label>
-                        <select class="form-select" id="material_type_id" name="material_type_id">
-                            <option value="">All Types</option>
-                            {% for mt in material_types %}
-                            <option value="{{ mt.id }}" {% if request.args.get('material_type_id') == mt.id|string %}selected{% endif %}>{{ mt.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label for="invoice_number" class="form-label">Invoice Number</label>
-                        <input type="text" class="form-control" id="invoice_number" name="invoice_number"
-                               value="{{ request.args.get('invoice_number', '') }}" placeholder="Search invoice...">
-                    </div>
-                    <div class="col-md-2">
-                        <label for="date_from" class="form-label" id="date_from_label">
-                            {% if request.args.get('status') == 'consumed' %}Consumed From{% else %}Date From{% endif %}
-                        </label>
-                        <input type="date" class="form-control" id="date_from" name="date_from" value="{{ request.args.get('date_from', '') }}">
-                    </div>
-                    <div class="col-md-2">
-                        <label for="date_to" class="form-label" id="date_to_label">
-                            {% if request.args.get('status') == 'consumed' %}Consumed To{% else %}Date To{% endif %}
-                        </label>
-                        <input type="date" class="form-control" id="date_to" name="date_to" value="{{ request.args.get('date_to', '') }}">
-                    </div>
-                    <div class="col-md-2 d-flex align-items-end">
-                        <button type="submit" class="btn btn-primary me-2">
-                            <i class="bi bi-search"></i> Filter
-                        </button>
-                        <a href="{{ url_for('reels') }}" class="btn btn-secondary">
-                            <i class="bi bi-x-circle"></i> Clear
-                        </a>
-                    </div>
-                </form>
+            <div class="card-header d-flex justify-content-between align-items-center reel-section-header"
+                 role="button" data-bs-toggle="collapse" data-bs-target="#filterPanel" aria-expanded="true">
+                <span><i class="bi bi-funnel text-muted me-1"></i> Filters</span>
+                <i class="bi bi-chevron-up filter-chevron transition-icon"></i>
+            </div>
+            <div class="collapse show" id="filterPanel">
+                <div class="card-body">
+                    <form method="GET" action="{{ url_for('reels') }}" class="row g-3">
+                        <div class="col-md-2">
+                            <label for="status" class="form-label">Status</label>
+                            <select class="form-select" id="status" name="status">
+                                <option value="">All Statuses</option>
+                                <option value="in_inventory" {% if request.args.get('status') == 'in_inventory' %}selected{% endif %}>In Inventory</option>
+                                <option value="in_production" {% if request.args.get('status') == 'in_production' %}selected{% endif %}>In Production</option>
+                                <option value="consumed" {% if request.args.get('status') == 'consumed' %}selected{% endif %}>Consumed</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="vendor_id" class="form-label">Vendor</label>
+                            <select class="form-select" id="vendor_id" name="vendor_id">
+                                <option value="">All Vendors</option>
+                                {% for v in vendors %}
+                                <option value="{{ v.id }}" {% if request.args.get('vendor_id') == v.id|string %}selected{% endif %}>{{ v.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="material_type_id" class="form-label">Paper Type</label>
+                            <select class="form-select" id="material_type_id" name="material_type_id">
+                                <option value="">All Types</option>
+                                {% for mt in material_types %}
+                                <option value="{{ mt.id }}" {% if request.args.get('material_type_id') == mt.id|string %}selected{% endif %}>{{ mt.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="invoice_number" class="form-label">Invoice Number</label>
+                            <input type="text" class="form-control" id="invoice_number" name="invoice_number"
+                                   value="{{ request.args.get('invoice_number', '') }}" placeholder="Search invoice...">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="date_from" class="form-label" id="date_from_label">
+                                {% if request.args.get('status') == 'consumed' %}Consumed From{% else %}Date From{% endif %}
+                            </label>
+                            <input type="date" class="form-control" id="date_from" name="date_from" value="{{ request.args.get('date_from', '') }}">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="date_to" class="form-label" id="date_to_label">
+                                {% if request.args.get('status') == 'consumed' %}Consumed To{% else %}Date To{% endif %}
+                            </label>
+                            <input type="date" class="form-control" id="date_to" name="date_to" value="{{ request.args.get('date_to', '') }}">
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary me-2">
+                                <i class="bi bi-search"></i> Filter
+                            </button>
+                            <a href="{{ url_for('reels') }}" class="btn btn-secondary">
+                                <i class="bi bi-x-circle"></i> Clear
+                            </a>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Reels Table -->
+<!-- ── Reels Table Card ─────────────────────────────────────── -->
 <div class="row">
     <div class="col-12">
         <div class="card">
-            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-vinyl"></i> Reels ({{ total_count }})</span>
-                {% if total_pages > 1 %}
-                <small class="text-white-50">Page {{ page }} of {{ total_pages }}</small>
-                {% endif %}
-            </div>
-            <div class="card-body">
-                {% if reels %}
-                <div class="table-responsive">
-                    <table class="table table-striped table-hover">
-                        <thead>
-                            <tr>
-                                <th>Reel ID</th>
-                                <th>Vendor</th>
-                                <th>Paper Type</th>
-                                <th>GSM</th>
-                                <th>Width (mm)</th>
-                                <th class="text-end">Initial (t)</th>
-                                <th class="text-end">Current (t)</th>
-                                <th>Status</th>
-                                <th>Invoice</th>
-                                <th>Received</th>
-                                {% if current_status == 'consumed' %}
-                                <th>Consumed On</th>
-                                {% endif %}
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for reel in reels %}
-                            <tr>
-                                <td><a href="{{ url_for('reel_detail', reel_id=reel.id) }}"><strong>{{ reel.reel_id_number }}</strong></a></td>
-                                <td>{{ reel.vendor.name }}</td>
-                                <td>{{ reel.material_type.name }}</td>
-                                <td>{{ reel.grade.gsm_value|int }} GSM</td>
-                                <td>{{ reel.reel_width|int }}</td>
-                                <td class="text-end">{{ reel.initial_weight|to_tons }}</td>
-                                <td class="text-end">{{ reel.current_weight|to_tons }}</td>
-                                <td>
-                                    {% if reel.status == 'in_inventory' %}
-                                    <span class="badge bg-success">In Inventory</span>
-                                    {% elif reel.status == 'in_production' %}
-                                    <span class="badge bg-warning text-dark">In Production</span>
-                                    {% elif reel.status == 'consumed' %}
-                                    <span class="badge bg-secondary">Consumed</span>
-                                    {% elif reel.status == 'pending_approval' %}
-                                    <span class="badge bg-info">Pending Approval</span>
-                                    {% elif reel.status == 'pending_production' %}
-                                    <span class="badge bg-info">Pending Production</span>
-                                    {% elif reel.status == 'pending_return' %}
-                                    <span class="badge bg-info">Pending Return</span>
-                                    {% endif %}
-                                </td>
-                                <td>{{ reel.invoice_number or '-' }}</td>
-                                <td>{{ reel.date_received.strftime('%Y-%m-%d') }}</td>
-                                {% if current_status == 'consumed' %}
-                                <td>
-                                    {% if consumed_dates.get(reel.id) %}
-                                    {{ consumed_dates[reel.id].strftime('%Y-%m-%d') }}
-                                    {% else %}-{% endif %}
-                                </td>
-                                {% endif %}
-                                <td>
-                                    <a href="{{ url_for('reel_detail', reel_id=reel.id) }}" class="btn btn-sm btn-info" title="View Details">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    {% if reel.status in ['in_inventory', 'pending_approval'] and session.role in ['admin', 'manager'] %}
-                                    <a href="{{ url_for('edit_reel', reel_id=reel.id) }}" class="btn btn-sm btn-warning" title="Edit">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    {% endif %}
-                                    {% if reel.status == 'in_inventory' and session.role in ['admin', 'manager'] %}
-                                    <form method="POST" action="{{ url_for('delete_reel', reel_id=reel.id) }}" style="display:inline;" onsubmit="return confirm('Delete reel {{ reel.reel_id_number }}?');">
-                                        <button type="submit" class="btn btn-sm btn-danger" title="Delete">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i> No reels found matching the selected filters.
-                </div>
-                {% endif %}
 
-                {% if total_pages > 1 %}
-                <nav class="mt-3">
-                    <ul class="pagination pagination-sm justify-content-center mb-0">
-                        <li class="page-item {% if page == 1 %}disabled{% endif %}">
-                            <a class="page-link" href="{{ url_for('reels', page=page-1, status=request.args.get('status',''), vendor_id=request.args.get('vendor_id',''), material_type_id=request.args.get('material_type_id',''), grade_id=request.args.get('grade_id',''), date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), invoice_number=request.args.get('invoice_number','')) }}">
-                                <i class="bi bi-chevron-left"></i> Prev
-                            </a>
-                        </li>
-                        {% for p in range(1, total_pages + 1) %}
-                        {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
-                        <li class="page-item {% if p == page %}active{% endif %}">
-                            <a class="page-link" href="{{ url_for('reels', page=p, status=request.args.get('status',''), vendor_id=request.args.get('vendor_id',''), material_type_id=request.args.get('material_type_id',''), grade_id=request.args.get('grade_id',''), date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), invoice_number=request.args.get('invoice_number','')) }}">{{ p }}</a>
-                        </li>
-                        {% elif p == page - 3 or p == page + 3 %}
-                        <li class="page-item disabled"><span class="page-link">…</span></li>
-                        {% endif %}
-                        {% endfor %}
-                        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
-                            <a class="page-link" href="{{ url_for('reels', page=page+1, status=request.args.get('status',''), vendor_id=request.args.get('vendor_id',''), material_type_id=request.args.get('material_type_id',''), grade_id=request.args.get('grade_id',''), date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), invoice_number=request.args.get('invoice_number','')) }}">
-                                Next <i class="bi bi-chevron-right"></i>
-                            </a>
-                        </li>
-                    </ul>
-                </nav>
-                {% endif %}
+            <!-- Card header: title + inline pagination + collapse toggle -->
+            <div class="card-header bg-primary text-white">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+
+                    <!-- Title + count -->
+                    <span class="fw-semibold me-auto">
+                        <i class="bi bi-vinyl"></i> Reels
+                        <span class="badge bg-white text-primary ms-1 fw-bold">{{ total_count }}</span>
+                    </span>
+
+                    <!-- Inline pagination — always visible even when table is collapsed -->
+                    {% if total_pages > 1 %}
+                    <nav aria-label="Reel pages">
+                        <ul class="pagination pagination-sm mb-0 reel-header-pagination">
+                            {# Build the query string for links, preserving all active filters #}
+                            {% set qs = {
+                                'status':           request.args.get('status', ''),
+                                'vendor_id':        request.args.get('vendor_id', ''),
+                                'material_type_id': request.args.get('material_type_id', ''),
+                                'grade_id':         request.args.get('grade_id', ''),
+                                'date_from':        request.args.get('date_from', ''),
+                                'date_to':          request.args.get('date_to', ''),
+                                'invoice_number':   request.args.get('invoice_number', '')
+                            } %}
+
+                            <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                                <a class="page-link" href="{{ url_for('reels', page=page-1, **qs) }}">
+                                    <i class="bi bi-chevron-left"></i>
+                                </a>
+                            </li>
+
+                            {% for p in range(1, total_pages + 1) %}
+                                {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+                                <li class="page-item {% if p == page %}active{% endif %}">
+                                    <a class="page-link" href="{{ url_for('reels', page=p, **qs) }}">{{ p }}</a>
+                                </li>
+                                {% elif p == page - 3 or p == page + 3 %}
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                                {% endif %}
+                            {% endfor %}
+
+                            <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                                <a class="page-link" href="{{ url_for('reels', page=page+1, **qs) }}">
+                                    <i class="bi bi-chevron-right"></i>
+                                </a>
+                            </li>
+                        </ul>
+                    </nav>
+                    <span class="text-white-50 small d-none d-md-inline">p.{{ page }}/{{ total_pages }}</span>
+                    {% endif %}
+
+                    <!-- Collapse / expand toggle -->
+                    <button class="btn btn-sm btn-outline-light reel-collapse-btn"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#reelTableBody"
+                            aria-expanded="true"
+                            aria-controls="reelTableBody"
+                            title="Minimise table">
+                        <i class="bi bi-chevron-up reel-collapse-icon"></i>
+                    </button>
+                </div>
             </div>
+
+            <!-- Collapsible table body -->
+            <div class="collapse show" id="reelTableBody">
+                <div class="card-body p-0">
+                    {% if reels %}
+                    <div class="table-responsive">
+                        <table class="table table-hover reel-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Reel ID</th>
+                                    <th>Vendor</th>
+                                    <th>Paper Type</th>
+                                    <th>GSM</th>
+                                    <th>Width</th>
+                                    <th class="text-end">Initial</th>
+                                    <th class="text-end">Current</th>
+                                    <th>Status</th>
+                                    <th>Invoice</th>
+                                    <th>Received</th>
+                                    {% if current_status == 'consumed' %}
+                                    <th>Consumed</th>
+                                    {% endif %}
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for reel in reels %}
+                                <tr>
+                                    <td>
+                                        <a href="{{ url_for('reel_detail', reel_id=reel.id) }}"
+                                           class="fw-semibold text-decoration-none reel-id-link">
+                                            {{ reel.reel_id_number }}
+                                        </a>
+                                    </td>
+                                    <td class="text-muted-col">{{ reel.vendor.name }}</td>
+                                    <td class="text-muted-col">{{ reel.material_type.name }}</td>
+                                    <td><span class="badge reel-gsm-badge">{{ reel.grade.gsm_value|int }}</span></td>
+                                    <td class="text-muted-col">{{ reel.reel_width|int }} mm</td>
+                                    <td class="text-end text-muted-col">{{ reel.initial_weight|to_tons }}</td>
+                                    <td class="text-end fw-semibold">{{ reel.current_weight|to_tons }}</td>
+                                    <td>
+                                        {% if reel.status == 'in_inventory' %}
+                                        <span class="badge reel-status-inventory">In Inventory</span>
+                                        {% elif reel.status == 'in_production' %}
+                                        <span class="badge reel-status-production">In Production</span>
+                                        {% elif reel.status == 'consumed' %}
+                                        <span class="badge reel-status-consumed">Consumed</span>
+                                        {% elif reel.status == 'pending_approval' %}
+                                        <span class="badge reel-status-pending">Pending Approval</span>
+                                        {% elif reel.status == 'pending_production' %}
+                                        <span class="badge reel-status-pending">Pending Production</span>
+                                        {% elif reel.status == 'pending_return' %}
+                                        <span class="badge reel-status-pending">Pending Return</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-muted-col">{{ reel.invoice_number or '—' }}</td>
+                                    <td class="text-muted-col">{{ reel.date_received.strftime('%d %b %Y') }}</td>
+                                    {% if current_status == 'consumed' %}
+                                    <td class="text-muted-col">
+                                        {% if consumed_dates.get(reel.id) %}
+                                        {{ consumed_dates[reel.id].strftime('%d %b %Y') }}
+                                        {% else %}—{% endif %}
+                                    </td>
+                                    {% endif %}
+                                    <td class="text-center">
+                                        <div class="d-flex justify-content-center gap-1">
+                                            <a href="{{ url_for('reel_detail', reel_id=reel.id) }}"
+                                               class="btn btn-sm btn-info" title="View Details">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            {% if reel.status in ['in_inventory', 'pending_approval'] and session.role in ['admin', 'manager'] %}
+                                            <a href="{{ url_for('edit_reel', reel_id=reel.id) }}"
+                                               class="btn btn-sm btn-warning" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            {% endif %}
+                                            {% if reel.status == 'in_inventory' and session.role in ['admin', 'manager'] %}
+                                            <form method="POST"
+                                                  action="{{ url_for('delete_reel', reel_id=reel.id) }}"
+                                                  style="display:inline;"
+                                                  onsubmit="return confirm('Delete reel {{ reel.reel_id_number }}?');">
+                                                <button type="submit" class="btn btn-sm btn-danger" title="Delete">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+
+                    <!-- Bottom pagination — convenience copy at foot of table -->
+                    {% if total_pages > 1 %}
+                    {% set qs = {
+                        'status':           request.args.get('status', ''),
+                        'vendor_id':        request.args.get('vendor_id', ''),
+                        'material_type_id': request.args.get('material_type_id', ''),
+                        'grade_id':         request.args.get('grade_id', ''),
+                        'date_from':        request.args.get('date_from', ''),
+                        'date_to':          request.args.get('date_to', ''),
+                        'invoice_number':   request.args.get('invoice_number', '')
+                    } %}
+                    <div class="px-3 py-2 border-top d-flex align-items-center justify-content-between bg-light rounded-bottom">
+                        <span class="small text-muted">
+                            Page <strong>{{ page }}</strong> of <strong>{{ total_pages }}</strong>
+                            &nbsp;&middot;&nbsp; {{ total_count }} reel{{ 's' if total_count != 1 else '' }}
+                        </span>
+                        <nav>
+                            <ul class="pagination pagination-sm mb-0">
+                                <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                                    <a class="page-link" href="{{ url_for('reels', page=page-1, **qs) }}">
+                                        <i class="bi bi-chevron-left"></i> Prev
+                                    </a>
+                                </li>
+                                {% for p in range(1, total_pages + 1) %}
+                                    {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+                                    <li class="page-item {% if p == page %}active{% endif %}">
+                                        <a class="page-link" href="{{ url_for('reels', page=p, **qs) }}">{{ p }}</a>
+                                    </li>
+                                    {% elif p == page - 3 or p == page + 3 %}
+                                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                    {% endif %}
+                                {% endfor %}
+                                <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                                    <a class="page-link" href="{{ url_for('reels', page=page+1, **qs) }}">
+                                        Next <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
+                    </div>
+                    {% endif %}
+
+                    {% else %}
+                    <!-- Empty state -->
+                    <div class="py-5 text-center">
+                        <i class="bi bi-vinyl" style="font-size: 3rem; color: var(--brand-border);"></i>
+                        <p class="mt-3 fw-semibold text-muted">No reels found</p>
+                        <p class="small text-muted mb-3">Try adjusting your filters, or add a new reel.</p>
+                        {% if session.role in ['admin', 'manager', 'operator'] %}
+                        <a href="{{ url_for('add_reel') }}" class="btn btn-success btn-sm">
+                            <i class="bi bi-plus-circle"></i> Add New Reel
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            <!-- /reelTableBody -->
+
         </div>
     </div>
 </div>
@@ -316,116 +430,99 @@
 
 {% block extra_js %}
 <script>
-// --- Status label toggle ---
-document.getElementById('status').addEventListener('change', function() {
-    const fromLabel = document.getElementById('date_from_label');
-    const toLabel = document.getElementById('date_to_label');
-    if (this.value === 'consumed') {
-        fromLabel.textContent = 'Consumed From';
-        toLabel.textContent = 'Consumed To';
-    } else {
-        fromLabel.textContent = 'Date From';
-        toLabel.textContent = 'Date To';
-    }
+// Status date label toggle
+document.getElementById('status').addEventListener('change', function () {
+    const isConsumed = this.value === 'consumed';
+    document.getElementById('date_from_label').textContent = isConsumed ? 'Consumed From' : 'Date From';
+    document.getElementById('date_to_label').textContent   = isConsumed ? 'Consumed To'   : 'Date To';
 });
 
-// --- GSM Pie Chart ---
+// Collapse button icon flip + sessionStorage persistence
+(function () {
+    const tableCollapse = document.getElementById('reelTableBody');
+    const icon          = document.querySelector('.reel-collapse-icon');
+    const btn           = document.querySelector('.reel-collapse-btn');
+    if (!tableCollapse || !icon) return;
+
+    const STORAGE_KEY = 'reelTable_collapsed';
+
+    // Restore state without animation on load
+    if (sessionStorage.getItem(STORAGE_KEY) === '1') {
+        tableCollapse.classList.remove('show');
+        icon.classList.replace('bi-chevron-up', 'bi-chevron-down');
+        if (btn) btn.title = 'Expand table';
+    }
+
+    tableCollapse.addEventListener('show.bs.collapse', function () {
+        icon.classList.replace('bi-chevron-down', 'bi-chevron-up');
+        if (btn) btn.title = 'Minimise table';
+        sessionStorage.removeItem(STORAGE_KEY);
+    });
+    tableCollapse.addEventListener('hide.bs.collapse', function () {
+        icon.classList.replace('bi-chevron-up', 'bi-chevron-down');
+        if (btn) btn.title = 'Expand table';
+        sessionStorage.setItem(STORAGE_KEY, '1');
+    });
+
+    // Filter panel chevron flip
+    const filterCollapse = document.getElementById('filterPanel');
+    const filterChevron  = document.querySelector('.filter-chevron');
+    if (filterCollapse && filterChevron) {
+        filterCollapse.addEventListener('hide.bs.collapse', () =>
+            filterChevron.classList.replace('bi-chevron-up', 'bi-chevron-down'));
+        filterCollapse.addEventListener('show.bs.collapse', () =>
+            filterChevron.classList.replace('bi-chevron-down', 'bi-chevron-up'));
+    }
+})();
+
+// GSM Pie Chart
 {% if gsm_pie_data %}
-const pieCtx = document.getElementById('gsmPieChart').getContext('2d');
+const pieCtx     = document.getElementById('gsmPieChart').getContext('2d');
 const gsmPieData = {{ gsm_pie_data | tojson }};
-
-const gsmColors = [
-    'rgba(46, 80, 144, 0.85)',
-    'rgba(40, 167, 69, 0.85)',
-    'rgba(255, 193, 7, 0.85)',
-    'rgba(220, 53, 69, 0.85)',
-    'rgba(23, 162, 184, 0.85)',
-    'rgba(123, 45, 142, 0.85)',
-    'rgba(255, 127, 14, 0.85)',
-    'rgba(139, 69, 19, 0.85)',
-    'rgba(107, 142, 35, 0.85)',
-    'rgba(70, 130, 180, 0.85)',
-    'rgba(204, 85, 153, 0.85)'
+const gsmColors  = [
+    'rgba(46,80,144,.85)',  'rgba(40,167,69,.85)',  'rgba(255,193,7,.85)',
+    'rgba(220,53,69,.85)',  'rgba(23,162,184,.85)', 'rgba(123,45,142,.85)',
+    'rgba(255,127,14,.85)', 'rgba(139,69,19,.85)',  'rgba(107,142,35,.85)',
+    'rgba(70,130,180,.85)', 'rgba(204,85,153,.85)'
 ];
-
 new Chart(pieCtx, {
     type: 'doughnut',
     data: {
-        labels: gsmPieData.map(item => item[0] + ' GSM'),
-        datasets: [{
-            data: gsmPieData.map(item => item[1]),
-            backgroundColor: gsmColors.slice(0, gsmPieData.length),
-            borderWidth: 2,
-            borderColor: '#fff'
-        }]
+        labels:   gsmPieData.map(d => d[0] + ' GSM'),
+        datasets: [{ data: gsmPieData.map(d => d[1]), backgroundColor: gsmColors.slice(0, gsmPieData.length), borderWidth: 2, borderColor: '#fff' }]
     },
     options: {
-        responsive: true,
-        maintainAspectRatio: true,
+        responsive: true, maintainAspectRatio: true,
         plugins: {
             legend: { position: 'right', labels: { font: { size: 11 }, padding: 10 } },
-            tooltip: {
-                callbacks: {
-                    label: function(context) {
-                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                        const pct = ((context.parsed / total) * 100).toFixed(1);
-                        return context.label + ': ' + context.parsed + ' reels (' + pct + '%)';
-                    }
-                }
-            }
+            tooltip: { callbacks: { label: ctx => {
+                const total = ctx.dataset.data.reduce((a,b) => a+b, 0);
+                return ctx.label + ': ' + ctx.parsed + ' reels (' + ((ctx.parsed/total)*100).toFixed(1) + '%)';
+            }}}
         }
     }
 });
 {% endif %}
 
-// --- Filtered Results Bar Chart ---
+// Filtered Results Bar Chart
 {% if has_filters and filter_chart_data %}
-const filterCtx = document.getElementById('filterBarChart').getContext('2d');
+const filterCtx  = document.getElementById('filterBarChart').getContext('2d');
 const filterData = {{ filter_chart_data | tojson }};
-
 new Chart(filterCtx, {
     type: 'bar',
     data: {
         labels: filterData.labels,
         datasets: [
-            {
-                label: 'Reel Count',
-                data: filterData.counts,
-                backgroundColor: 'rgba(54, 162, 235, 0.7)',
-                borderColor: 'rgba(54, 162, 235, 1)',
-                borderWidth: 1,
-                yAxisID: 'y'
-            },
-            {
-                label: 'Total Weight (t)',
-                data: filterData.weights.map(w => Math.round(w / 1000)),
-                type: 'line',
-                backgroundColor: 'rgba(255, 99, 132, 0.2)',
-                borderColor: 'rgba(255, 99, 132, 1)',
-                borderWidth: 2,
-                tension: 0.3,
-                fill: true,
-                yAxisID: 'y1'
-            }
+            { label: 'Reel Count',      data: filterData.counts,                             backgroundColor: 'rgba(54,162,235,.7)', borderColor: 'rgba(54,162,235,1)', borderWidth: 1, yAxisID: 'y'  },
+            { label: 'Total Weight (kg)', data: filterData.weights.map(w => Math.round(w)), type: 'line', backgroundColor: 'rgba(255,99,132,.2)', borderColor: 'rgba(255,99,132,1)', borderWidth: 2, tension: .3, fill: true, yAxisID: 'y1' }
         ]
     },
     options: {
-        responsive: true,
-        maintainAspectRatio: true,
+        responsive: true, maintainAspectRatio: true,
         plugins: { legend: { position: 'top' } },
         scales: {
-            y: {
-                beginAtZero: true,
-                position: 'left',
-                title: { display: true, text: 'Reel Count' },
-                ticks: { stepSize: 1 }
-            },
-            y1: {
-                beginAtZero: true,
-                position: 'right',
-                title: { display: true, text: 'Weight (t)' },
-                grid: { drawOnChartArea: false }
-            }
+            y:  { beginAtZero: true, position: 'left',  title: { display: true, text: 'Reel Count'  }, ticks: { stepSize: 1 } },
+            y1: { beginAtZero: true, position: 'right', title: { display: true, text: 'Weight (t)' }, grid: { drawOnChartArea: false } }
         }
     }
 });

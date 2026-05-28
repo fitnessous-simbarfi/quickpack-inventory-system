@@ -49,7 +49,7 @@
             <div class="card-body py-2">
                 <h6 class="mb-0">Currently In Production</h6>
                 <h3 class="mb-0">{{ summary.currently_in_production }}</h3>
-                <small>{{ summary.current_weight|to_tons }} t on floor</small>
+                <small>{{ summary.current_weight|to_tons }} kg on floor</small>
             </div>
         </div>
     </div>
@@ -75,7 +75,7 @@
         <div class="card bg-danger text-white">
             <div class="card-body py-2">
                 <h6 class="mb-0">Weight Used</h6>
-                <h3 class="mb-0">{{ summary.weight_used|to_tons }} t</h3>
+                <h3 class="mb-0">{{ summary.weight_used|to_tons }} kg</h3>
                 <small>Total consumed</small>
             </div>
         </div>

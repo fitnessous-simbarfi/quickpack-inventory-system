@@ -82,7 +82,7 @@
         <div class="card bg-success text-white">
             <div class="card-body">
                 <h6>Total Weight</h6>
-                <h2>{{ grand_total_weight|to_tons }} t</h2>
+                <h2>{{ grand_total_weight|to_tons }} kg</h2>
                 <small>Initial weight of all reels</small>
             </div>
         </div>
@@ -113,7 +113,7 @@
                     </div>
                     <div class="col-md-4 text-end">
                         <h5 class="mb-0">
-                            Total: {{ material.material_total|to_tons }} t
+                            Total: {{ material.material_total|to_tons }} kg
                             <span class="badge bg-light text-dark">
                                 {{ "%.1f"|format((material.material_total / grand_total_weight * 100) if grand_total_weight > 0 else 0) }}%
                             </span>
@@ -131,7 +131,7 @@
                             <span class="badge bg-secondary">{{ gsm_data.gsm_reel_count }} reels</span>
                         </div>
                         <div class="col-md-6 text-end">
-                            <strong>GSM Total: {{ gsm_data.gsm_total|to_tons }} t</strong>
+                            <strong>GSM Total: {{ gsm_data.gsm_total|to_tons }} kg</strong>
                             <span class="badge bg-secondary">
                                 {{ "%.1f"|format((gsm_data.gsm_total / material.material_total * 100) if material.material_total > 0 else 0) }}%
                             </span>
@@ -143,7 +143,7 @@
                             <tr>
                                 <th width="40%"><i class="bi bi-rulers"></i> Reel Width (mm)</th>
                                 <th width="30%" class="text-end">Reels</th>
-                                <th width="30%" class="text-end">Weight (t)</th>
+                                <th width="30%" class="text-end">Weight (kg)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -159,7 +159,7 @@
                             <tr>
                                 <td><strong>GSM Subtotal</strong></td>
                                 <td class="text-end"><strong>{{ gsm_data.gsm_reel_count }}</strong></td>
-                                <td class="text-end"><strong>{{ gsm_data.gsm_total|to_tons }} t</strong></td>
+                                <td class="text-end"><strong>{{ gsm_data.gsm_total|to_tons }} kg</strong></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -170,7 +170,7 @@
                 <div class="row mt-3 pt-3 border-top border-primary">
                     <div class="col-12 text-end">
                         <h5 class="text-primary mb-0">
-                            <strong>{{ material.material_type }} Total: {{ material.material_reel_count }} reels / {{ material.material_total|to_tons }} t</strong>
+                            <strong>{{ material.material_type }} Total: {{ material.material_reel_count }} reels / {{ material.material_total|to_tons }} kg</strong>
                         </h5>
                     </div>
                 </div>
@@ -188,7 +188,7 @@
                     </div>
                     <div class="col-md-6 text-end">
                         <h4 class="text-success mb-0">
-                            <strong>Grand Total: {{ reel_count }} reels / {{ grand_total_weight|to_tons }} t</strong>
+                            <strong>Grand Total: {{ reel_count }} reels / {{ grand_total_weight|to_tons }} kg</strong>
                         </h4>
                     </div>
                 </div>

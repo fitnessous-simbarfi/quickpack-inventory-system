@@ -13,11 +13,16 @@ Features:
 
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_file
 from flask_sqlalchemy import SQLAlchemy
+from flask_migrate import Migrate
+from flask_wtf.csrf import CSRFProtect
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from sqlalchemy import func, extract
 import os
+import json
 from dotenv import load_dotenv
 
 # Load environment variables from .env file if it exists
@@ -32,13 +37,36 @@ def _utcnow():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+_secret_key = os.environ.get('SECRET_KEY')
+if not _secret_key:
+    raise RuntimeError(
+        "SECRET_KEY is not set. Add SECRET_KEY=<random-hex> to your .env file before starting."
+    )
+
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', os.urandom(32))
+app.config['SECRET_KEY'] = _secret_key
+app.config['WTF_CSRF_SECRET_KEY'] = _secret_key
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///inventory.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=8)  # Session timeout
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=8)
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = os.environ.get('FLASK_ENV', 'production') != 'development'
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
 
 db = SQLAlchemy(app)
+migrate = Migrate(app, db)
+
+# CSRF protection — validates token on every POST/PUT/DELETE request
+csrf = CSRFProtect(app)
+
+# Rate limiter — in-memory store (swap storage_uri for Redis in multi-worker deployments)
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    default_limits=[],
+    storage_uri="memory://",
+)
 
 
 @app.template_filter('comma')
@@ -52,11 +80,36 @@ def comma_filter(value):
 
 @app.template_filter('to_tons')
 def to_tons_filter(value):
-    """Convert kg to metric tons with no decimals: 1523 -> 2"""
+    """Format kg weight with commas and no decimals: 1523 -> 1,523"""
     try:
-        return "{:,.0f}".format(float(value) / 1000)
+        return "{:,.0f}".format(float(value))
     except (ValueError, TypeError):
         return value
+
+
+# ============================================================================
+# DOMAIN CONSTANTS
+# ============================================================================
+
+class ReelStatus:
+    """Valid values for Reel.status — use these instead of bare strings."""
+    IN_INVENTORY     = 'in_inventory'
+    IN_PRODUCTION    = 'in_production'
+    CONSUMED         = 'consumed'
+    PENDING_APPROVAL = 'pending_approval'
+    PENDING_RETURN   = 'pending_return'
+    ALL = (IN_INVENTORY, IN_PRODUCTION, CONSUMED, PENDING_APPROVAL, PENDING_RETURN)
+
+
+class MovementType:
+    """Valid values for ReelMovement.movement_type — use these instead of bare strings."""
+    RECEIVED                  = 'received'
+    SENT_TO_PRODUCTION        = 'sent_to_production'
+    RETURNED_FROM_PRODUCTION  = 'returned_from_production'
+    CONSUMED                  = 'consumed'
+    PENDING_RETURN_PRODUCTION = 'pending_return_production'
+    ALL = (RECEIVED, SENT_TO_PRODUCTION, RETURNED_FROM_PRODUCTION,
+           CONSUMED, PENDING_RETURN_PRODUCTION)
 
 
 # ============================================================================
@@ -199,12 +252,18 @@ class MaterialEntry(db.Model):
 class Reel(db.Model):
     """Individual reel tracking - the core unit of inventory"""
     __tablename__ = 'reel'
+    __table_args__ = (
+        db.Index('ix_reel_status',        'status'),
+        db.Index('ix_reel_vendor',        'vendor_id'),
+        db.Index('ix_reel_material_type', 'material_type_id'),
+        db.Index('ix_reel_date_received', 'date_received'),
+        db.Index('ix_reel_grade',         'grade_id'),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
 
     # Reel identifiers
-    reel_id_number = db.Column(db.String(100), unique=True, nullable=False)  # Unique ID for tracking
-    reel_number = db.Column(db.String(100), nullable=True)  # Auto-set to reel_id_number
+    reel_id_number = db.Column(db.String(100), unique=True, nullable=False)  # Unique tracking ID
 
     # Material properties (foreign keys to existing master data)
     vendor_id = db.Column(db.Integer, db.ForeignKey('vendor.id'), nullable=False)
@@ -216,8 +275,9 @@ class Reel(db.Model):
     initial_weight = db.Column(db.Float, nullable=False)  # Weight when received (kg)
     current_weight = db.Column(db.Float, nullable=False)  # Current remaining weight (kg)
 
-    # Lifecycle state: 'in_inventory', 'in_production', 'consumed'
-    status = db.Column(db.String(20), nullable=False, default='in_inventory')
+    # Lifecycle state: ReelStatus.IN_INVENTORY, ReelStatus.IN_PRODUCTION, 'consumed'
+    # Lifecycle state — use ReelStatus constants, not bare strings
+    status = db.Column(db.String(20), nullable=False, default=ReelStatus.IN_INVENTORY)
 
     # Current production assignment (only set when in_production)
     current_machine_id = db.Column(db.Integer, db.ForeignKey('machine.id'), nullable=True)
@@ -260,11 +320,16 @@ class Reel(db.Model):
 class ReelMovement(db.Model):
     """Tracks every state change in a reel's lifecycle"""
     __tablename__ = 'reel_movement'
+    __table_args__ = (
+        db.Index('ix_reel_movement_reel_id',       'reel_id'),
+        db.Index('ix_reel_movement_timestamp',     'timestamp'),
+        db.Index('ix_reel_movement_movement_type', 'movement_type'),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     reel_id = db.Column(db.Integer, db.ForeignKey('reel.id'), nullable=False)
 
-    # Movement type: 'received', 'sent_to_production', 'returned_from_production', 'consumed'
+    # Movement type — use MovementType constants, not bare strings
     movement_type = db.Column(db.String(30), nullable=False)
 
     # Weight snapshot at time of movement
@@ -355,15 +420,30 @@ def role_required(*roles):
 
 
 def log_audit(action, table_name, record_id=None, old_value=None, new_value=None, description=None):
-    """Helper function to log audit trail"""
+    """Log an audit trail entry.
+
+    old_value / new_value should be dicts or JSON-serialisable types.
+    They are stored as JSON strings so the log can be queried and diffed
+    programmatically. Passing a plain string is also accepted.
+    """
     if 'user_id' in session:
+        def _serialise(v):
+            if v is None:
+                return None
+            if isinstance(v, str):
+                return v
+            try:
+                return json.dumps(v)
+            except (TypeError, ValueError):
+                return str(v)
+
         audit = AuditLog(
             user_id=session['user_id'],
             action=action,
             table_name=table_name,
             record_id=record_id,
-            old_value=str(old_value) if old_value else None,
-            new_value=str(new_value) if new_value else None,
+            old_value=_serialise(old_value),
+            new_value=_serialise(new_value),
             description=description
         )
         db.session.add(audit)
@@ -382,8 +462,9 @@ def index():
 
 
 @app.route('/login', methods=['GET', 'POST'])
+@limiter.limit("5 per minute", methods=["POST"])
 def login():
-    """User login"""
+    """User login. POST requests are rate-limited to 5 attempts/minute per IP."""
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
@@ -435,14 +516,14 @@ def dashboard():
     today = _utcnow().date()
 
     # Reel counts by status
-    reels_in_inventory = Reel.query.filter_by(status='in_inventory').count()
-    reels_in_production = Reel.query.filter_by(status='in_production').count()
+    reels_in_inventory = Reel.query.filter_by(status=ReelStatus.IN_INVENTORY).count()
+    reels_in_production = Reel.query.filter_by(status=ReelStatus.IN_PRODUCTION).count()
 
     # Weight summaries
     weight_in_inventory = db.session.query(func.sum(Reel.current_weight))\
-        .filter(Reel.status == 'in_inventory').scalar() or 0
+        .filter(Reel.status == ReelStatus.IN_INVENTORY).scalar() or 0
     weight_in_production = db.session.query(func.sum(Reel.current_weight))\
-        .filter(Reel.status == 'in_production').scalar() or 0
+        .filter(Reel.status == ReelStatus.IN_PRODUCTION).scalar() or 0
 
     # Recent movements (last 10) with optional filters
     filter_vendor_id = request.args.get('vendor_id')
@@ -476,7 +557,7 @@ def dashboard():
         func.date(ReelMovement.timestamp).label('date'),
         func.sum(ReelMovement.weight_before).label('weight_sent')
     ).filter(
-        ReelMovement.movement_type == 'sent_to_production',
+        ReelMovement.movement_type == MovementType.SENT_TO_PRODUCTION,
         ReelMovement.timestamp >= start_of_month
     ).group_by(func.date(ReelMovement.timestamp)).all()
     daily_sent = {str(r.date): float(r.weight_sent or 0) for r in daily_sent_raw}
@@ -486,7 +567,7 @@ def dashboard():
         func.date(ReelMovement.timestamp).label('date'),
         func.sum(ReelMovement.weight_used).label('weight_used')
     ).filter(
-        ReelMovement.movement_type.in_(['returned_from_production', 'consumed']),
+        ReelMovement.movement_type.in_([MovementType.RETURNED_FROM_PRODUCTION, MovementType.CONSUMED]),
         ReelMovement.timestamp >= start_of_month
     ).group_by(func.date(ReelMovement.timestamp)).all()
     daily_used = {str(r.date): float(r.weight_used or 0) for r in daily_used_raw}
@@ -496,7 +577,7 @@ def dashboard():
         func.date(ReelMovement.timestamp).label('date'),
         func.count(ReelMovement.id).label('count')
     ).filter(
-        ReelMovement.movement_type == 'sent_to_production',
+        ReelMovement.movement_type == MovementType.SENT_TO_PRODUCTION,
         ReelMovement.timestamp >= start_of_month
     ).group_by(func.date(ReelMovement.timestamp)).all()
     daily_prod_count = {str(r.date): int(r.count) for r in daily_prod_count_raw}
@@ -538,7 +619,7 @@ def dashboard():
         MaterialType.name,
         func.sum(Reel.current_weight).label('total')
     ).join(Reel).filter(
-        Reel.status == 'in_inventory'
+        Reel.status == ReelStatus.IN_INVENTORY
     ).group_by(MaterialType.name).all()
     material_distribution = [(row[0], float(row[1]) if row[1] else 0) for row in material_distribution_raw]
 
@@ -555,16 +636,16 @@ def dashboard():
     vendor_reel_map = {}
     for r in vendor_reel_raw:
         if r.vendor not in vendor_reel_map:
-            vendor_reel_map[r.vendor] = {'in_inventory': 0, 'in_production': 0, 'consumed': 0,
-                                           'pending_approval': 0, 'pending_production': 0, 'pending_return': 0}
+            vendor_reel_map[r.vendor] = {ReelStatus.IN_INVENTORY: 0, ReelStatus.IN_PRODUCTION: 0, ReelStatus.CONSUMED: 0,
+                                           ReelStatus.PENDING_APPROVAL: 0, ReelStatus.PENDING_RETURN: 0}
             vendor_names_set.append(r.vendor)
         vendor_reel_map[r.vendor][r.status] = int(r.count)
 
     vendor_chart_data = {
         'labels': vendor_names_set,
-        'in_inventory': [vendor_reel_map[v]['in_inventory'] for v in vendor_names_set],
-        'in_production': [vendor_reel_map[v]['in_production'] for v in vendor_names_set],
-        'consumed': [vendor_reel_map[v]['consumed'] for v in vendor_names_set],
+        ReelStatus.IN_INVENTORY: [vendor_reel_map[v][ReelStatus.IN_INVENTORY] for v in vendor_names_set],
+        ReelStatus.IN_PRODUCTION: [vendor_reel_map[v][ReelStatus.IN_PRODUCTION] for v in vendor_names_set],
+        'consumed': [vendor_reel_map[v][ReelStatus.CONSUMED] for v in vendor_names_set],
     }
 
     # Filter data for recent movements dropdowns
@@ -576,11 +657,11 @@ def dashboard():
     now_dt = _utcnow()
 
     # 1. Reels currently in production: how long they've been out
-    current_prod_reels = Reel.query.filter_by(status='in_production').all()
+    current_prod_reels = Reel.query.filter_by(status=ReelStatus.IN_PRODUCTION).all()
     in_production_turnaround = []
     for reel in current_prod_reels:
         sent_mov = ReelMovement.query.filter_by(
-            reel_id=reel.id, movement_type='sent_to_production'
+            reel_id=reel.id, movement_type=MovementType.SENT_TO_PRODUCTION
         ).order_by(ReelMovement.timestamp.desc()).first()
         if sent_mov:
             delta = now_dt - sent_mov.timestamp
@@ -596,7 +677,7 @@ def dashboard():
 
     # 2. Completed turnarounds: last 15 returned/consumed reels
     return_movements = ReelMovement.query.filter(
-        ReelMovement.movement_type.in_(['returned_from_production', 'consumed'])
+        ReelMovement.movement_type.in_([MovementType.RETURNED_FROM_PRODUCTION, MovementType.CONSUMED])
     ).order_by(ReelMovement.timestamp.desc()).limit(15).all()
 
     completed_turnaround = []
@@ -604,7 +685,7 @@ def dashboard():
         # Find the matching sent_to_production before this return
         sent_mov = ReelMovement.query.filter(
             ReelMovement.reel_id == ret_mov.reel_id,
-            ReelMovement.movement_type == 'sent_to_production',
+            ReelMovement.movement_type == MovementType.SENT_TO_PRODUCTION,
             ReelMovement.timestamp < ret_mov.timestamp
         ).order_by(ReelMovement.timestamp.desc()).first()
         if sent_mov:
@@ -681,7 +762,7 @@ def reels():
     if status:
         query = query.filter(Reel.status == status)
     else:
-        query = query.filter(Reel.status != 'consumed')
+        query = query.filter(Reel.status != ReelStatus.CONSUMED)
 
     if vendor_id:
         query = query.filter(Reel.vendor_id == int(vendor_id))
@@ -694,11 +775,11 @@ def reels():
 
     # For consumed reels, filter by consumption date; otherwise by date_received
     if date_from or date_to:
-        if status == 'consumed':
+        if status == ReelStatus.CONSUMED:
             # Join to the consumed movement to filter by its timestamp
             query = query.join(
                 ReelMovement,
-                (ReelMovement.reel_id == Reel.id) & (ReelMovement.movement_type == 'consumed')
+                (ReelMovement.reel_id == Reel.id) & (ReelMovement.movement_type == MovementType.CONSUMED)
             )
             if date_from:
                 query = query.filter(ReelMovement.timestamp >= datetime.strptime(date_from, '%Y-%m-%d'))
@@ -723,15 +804,15 @@ def reels():
     reels_list = all_filtered[start:start + per_page]
 
     # Count of consumed reels (for the "show consumed" banner)
-    consumed_count = Reel.query.filter_by(status='consumed').count() if hide_consumed else 0
+    consumed_count = Reel.query.filter_by(status=ReelStatus.CONSUMED).count() if hide_consumed else 0
 
     # For consumed reels, fetch the consumption date for each reel
     consumed_dates = {}
-    if status == 'consumed' and reels_list:
+    if status == ReelStatus.CONSUMED and reels_list:
         reel_ids = [r.id for r in reels_list]
         movements = ReelMovement.query.filter(
             ReelMovement.reel_id.in_(reel_ids),
-            ReelMovement.movement_type == 'consumed'
+            ReelMovement.movement_type == MovementType.CONSUMED
         ).all()
         for m in movements:
             consumed_dates[m.reel_id] = m.timestamp
@@ -745,7 +826,7 @@ def reels():
         GSMGrade.gsm_value,
         func.count(Reel.id).label('count')
     ).join(Reel, Reel.grade_id == GSMGrade.id).filter(
-        Reel.status == 'in_inventory'
+        Reel.status == ReelStatus.IN_INVENTORY
     ).group_by(GSMGrade.gsm_value).order_by(GSMGrade.gsm_value).all()
     gsm_pie_data = [(int(r.gsm_value), int(r.count)) for r in gsm_dist_raw]
 
@@ -755,7 +836,7 @@ def reels():
         func.count(Reel.id).label('count'),
         func.sum(Reel.current_weight).label('total_weight')
     ).join(Reel, Reel.grade_id == GSMGrade.id).filter(
-        Reel.status == 'in_inventory'
+        Reel.status == ReelStatus.IN_INVENTORY
     ).group_by(GSMGrade.gsm_value).order_by(
         func.sum(Reel.current_weight).desc()
     ).limit(5).all()
@@ -812,7 +893,7 @@ def add_reel():
             grade_id = int(request.form.get('grade_id'))
             reel_width = float(request.form.get('reel_width'))
             reel_id_number = request.form.get('reel_id_number', '').strip()
-            reel_weight = float(request.form.get('reel_weight')) * 1000  # input in tons → store as kg
+            reel_weight = float(request.form.get('reel_weight'))  # input in kg
             notes = request.form.get('notes', '').strip()
             invoice_number = request.form.get('invoice_number', '').strip() or None
             inv_date_str = request.form.get('invoice_date', '').strip()
@@ -834,14 +915,13 @@ def add_reel():
                 return redirect(url_for('add_reel'))
 
             # Determine initial status
-            initial_status = 'in_inventory'
+            initial_status = ReelStatus.IN_INVENTORY
             if session.get('role') == 'operator':
-                initial_status = 'pending_approval'
+                initial_status = ReelStatus.PENDING_APPROVAL
 
             # Create reel
             reel = Reel(
                 reel_id_number=reel_id_number,
-                reel_number=reel_id_number,
                 vendor_id=vendor_id,
                 material_type_id=material_type_id,
                 grade_id=grade_id,
@@ -861,7 +941,7 @@ def add_reel():
             # Create movement record
             movement = ReelMovement(
                 reel_id=reel.id,
-                movement_type='received',
+                movement_type=MovementType.RECEIVED,
                 weight_before=0,
                 weight_after=reel_weight,
                 weight_used=0,
@@ -877,7 +957,7 @@ def add_reel():
 
             db.session.commit()
             
-            if initial_status == 'pending_approval':
+            if initial_status == ReelStatus.PENDING_APPROVAL:
                  flash(f'Reel {reel_id_number} submitted for approval.', 'info')
             else:
                  flash(f'Reel {reel_id_number} added to inventory successfully! (Weight: {reel_weight} kg)', 'success')
@@ -906,7 +986,7 @@ def edit_reel(reel_id):
     """Edit reel metadata (only when in_inventory)"""
     reel = Reel.query.get_or_404(reel_id)
 
-    if reel.status not in ['in_inventory', 'pending_approval']:
+    if reel.status not in [ReelStatus.IN_INVENTORY, ReelStatus.PENDING_APPROVAL]:
         flash('Cannot edit a reel that is not in inventory or pending approval.', 'danger')
         return redirect(url_for('reels'))
 
@@ -923,7 +1003,6 @@ def edit_reel(reel_id):
         try:
             old_values = {
                 'reel_id_number': reel.reel_id_number,
-                'reel_number': reel.reel_number,
                 'vendor': reel.vendor.name,
                 'material_type': reel.material_type.name,
                 'grade': reel.grade.gsm_value,
@@ -942,7 +1021,7 @@ def edit_reel(reel_id):
             inv_date = request.form.get('invoice_date', '').strip()
             reel.invoice_date = datetime.strptime(inv_date, '%Y-%m-%d').date() if inv_date else None
 
-            new_weight = float(request.form.get('reel_weight')) * 1000  # input in tons → store as kg
+            new_weight = float(request.form.get('reel_weight'))  # input in kg
             if new_weight <= 0:
                 flash('Reel weight must be greater than zero.', 'danger')
                 return redirect(url_for('edit_reel', reel_id=reel_id))
@@ -954,7 +1033,6 @@ def edit_reel(reel_id):
 
             new_values = {
                 'reel_id_number': reel.reel_id_number,
-                'reel_number': reel.reel_number,
                 'vendor': reel.vendor.name,
                 'material_type': reel.material_type.name,
                 'grade': reel.grade.gsm_value,
@@ -995,14 +1073,14 @@ def delete_reel(reel_id):
     """Delete a reel (only if in_inventory with no production history)"""
     reel = Reel.query.get_or_404(reel_id)
 
-    if reel.status != 'in_inventory':
+    if reel.status != ReelStatus.IN_INVENTORY:
         flash('Cannot delete a reel that is not in inventory.', 'danger')
         return redirect(url_for('reels'))
 
     # Check if reel has production movements
     production_movements = ReelMovement.query.filter(
         ReelMovement.reel_id == reel_id,
-        ReelMovement.movement_type != 'received'
+        ReelMovement.movement_type != MovementType.RECEIVED
     ).count()
 
     if production_movements > 0:
@@ -1052,7 +1130,7 @@ def send_to_production():
 
             reel = Reel.query.get_or_404(reel_id)
 
-            if reel.status != 'in_inventory':
+            if reel.status != ReelStatus.IN_INVENTORY:
                 flash('This reel is not available in inventory.', 'danger')
                 return redirect(url_for('send_to_production'))
 
@@ -1066,8 +1144,8 @@ def send_to_production():
                 audit_desc = f'Operator requested to send reel {reel.reel_id_number} to production (pending approval)'
             else:
                 # Admin/Manager: immediate
-                reel.status = 'in_production'
-                movement_type = 'sent_to_production'
+                reel.status = ReelStatus.IN_PRODUCTION
+                movement_type = MovementType.SENT_TO_PRODUCTION
                 flash_msg = f'Reel {reel.reel_id_number} sent to production.'
                 audit_desc = f'Sent reel {reel.reel_id_number} to production'
 
@@ -1097,7 +1175,7 @@ def send_to_production():
             flash(f'Error sending reel to production: {str(e)}', 'danger')
 
     # GET: show form with filter data
-    available_reels = Reel.query.filter_by(status='in_inventory')\
+    available_reels = Reel.query.filter_by(status=ReelStatus.IN_INVENTORY)\
         .order_by(Reel.reel_id_number).all()
     vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
     material_types = MaterialType.query.filter_by(is_active=True).order_by(MaterialType.name).all()
@@ -1117,12 +1195,12 @@ def return_from_production():
     if request.method == 'POST':
         try:
             reel_id = int(request.form.get('reel_id'))
-            weight_used = float(request.form.get('weight_used')) * 1000  # input in tons → store as kg
+            weight_used = float(request.form.get('weight_used'))  # input in kg
             notes = request.form.get('notes', '').strip()
 
             reel = Reel.query.get_or_404(reel_id)
 
-            if reel.status != 'in_production':
+            if reel.status != ReelStatus.IN_PRODUCTION:
                 flash('This reel is not currently in production.', 'danger')
                 return redirect(url_for('return_from_production'))
 
@@ -1131,17 +1209,17 @@ def return_from_production():
                 return redirect(url_for('return_from_production'))
 
             if weight_used > reel.current_weight:
-                flash(f'Weight used ({round(weight_used/1000)} t) cannot exceed current weight ({round(reel.current_weight/1000)} t).', 'danger')
+                flash(f'Weight used ({round(weight_used)} kg) cannot exceed current weight ({round(reel.current_weight)} kg).', 'danger')
                 return redirect(url_for('return_from_production'))
 
             is_operator = session.get('role') == 'operator'
 
             if is_operator:
                 # Operator: requires approval — don't change weight yet
-                reel.status = 'pending_return'
+                reel.status = ReelStatus.PENDING_RETURN
                 movement = ReelMovement(
                     reel_id=reel.id,
-                    movement_type='pending_return_production',
+                    movement_type=MovementType.PENDING_RETURN_PRODUCTION,
                     weight_before=reel.current_weight,
                     weight_after=reel.current_weight,
                     weight_used=weight_used,
@@ -1151,7 +1229,7 @@ def return_from_production():
                 )
                 db.session.add(movement)
                 log_audit('UPDATE', 'reel', reel.id,
-                         description=f'Operator requested return of reel {reel.reel_id_number} from production. Weight used: {round(weight_used/1000)} t (pending approval)')
+                         description=f'Operator requested return of reel {reel.reel_id_number} from production. Weight used: {round(weight_used)} kg (pending approval)')
                 db.session.commit()
                 flash(f'Return of reel {reel.reel_id_number} submitted for approval.', 'success')
                 return redirect(url_for('return_from_production'))
@@ -1162,12 +1240,12 @@ def return_from_production():
 
                 if remaining <= 0:
                     reel.current_weight = 0
-                    reel.status = 'consumed'
-                    movement_type = 'consumed'
+                    reel.status = ReelStatus.CONSUMED
+                    movement_type = MovementType.CONSUMED
                 else:
                     reel.current_weight = remaining
-                    reel.status = 'in_inventory'
-                    movement_type = 'returned_from_production'
+                    reel.status = ReelStatus.IN_INVENTORY
+                    movement_type = MovementType.RETURNED_FROM_PRODUCTION
 
                 reel.current_machine_id = None
 
@@ -1183,16 +1261,16 @@ def return_from_production():
                 )
                 db.session.add(movement)
 
-                if movement_type == 'consumed':
+                if movement_type == MovementType.CONSUMED:
                     log_audit('UPDATE', 'reel', reel.id,
-                             description=f'Reel {reel.reel_id_number} fully consumed. Used: {round(weight_used/1000)} t')
+                             description=f'Reel {reel.reel_id_number} fully consumed. Used: {round(weight_used)} kg')
                     db.session.commit()
-                    flash(f'Reel {reel.reel_id_number} fully consumed. Total weight used: {round(weight_used/1000)} t.', 'success')
+                    flash(f'Reel {reel.reel_id_number} fully consumed. Total weight used: {round(weight_used)} kg.', 'success')
                 else:
                     log_audit('UPDATE', 'reel', reel.id,
-                             description=f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used/1000)} t, Remaining: {round(remaining/1000)} t')
+                             description=f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used)} kg, Remaining: {round(remaining)} kg')
                     db.session.commit()
-                    flash(f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used/1000)} t. Remaining: {round(remaining/1000)} t.', 'success')
+                    flash(f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used)} kg. Remaining: {round(remaining)} kg.', 'success')
 
                 return redirect(url_for('reels'))
 
@@ -1201,7 +1279,7 @@ def return_from_production():
             flash(f'Error returning reel from production: {str(e)}', 'danger')
 
     # GET: show form with filter data
-    production_reels = Reel.query.filter_by(status='in_production')\
+    production_reels = Reel.query.filter_by(status=ReelStatus.IN_PRODUCTION)\
         .order_by(Reel.reel_id_number).all()
     vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
     material_types = MaterialType.query.filter_by(is_active=True).order_by(MaterialType.name).all()
@@ -1233,7 +1311,6 @@ def api_search_reels():
     return jsonify([{
         'id': r.id,
         'reel_id_number': r.reel_id_number,
-        'reel_number': r.reel_number,
         'vendor': r.vendor.name,
         'material_type': r.material_type.name,
         'gsm': int(r.grade.gsm_value) if r.grade.gsm_value else 0,
@@ -1768,15 +1845,15 @@ def edit_user(user_id):
 @role_required('admin', 'manager')
 def approvals():
     """View pending approvals"""
-    pending_new = Reel.query.filter_by(status='pending_approval').order_by(Reel.created_at.desc()).all()
+    pending_new = Reel.query.filter_by(status=ReelStatus.PENDING_APPROVAL).order_by(Reel.created_at.desc()).all()
     pending_production = Reel.query.filter_by(status='pending_production').order_by(Reel.updated_at.desc()).all()
-    pending_return = Reel.query.filter_by(status='pending_return').order_by(Reel.updated_at.desc()).all()
+    pending_return = Reel.query.filter_by(status=ReelStatus.PENDING_RETURN).order_by(Reel.updated_at.desc()).all()
 
     # For pending returns, get the weight_used from the pending movement
     pending_return_data = []
     for reel in pending_return:
         mov = ReelMovement.query.filter_by(
-            reel_id=reel.id, movement_type='pending_return_production'
+            reel_id=reel.id, movement_type=MovementType.PENDING_RETURN_PRODUCTION
         ).order_by(ReelMovement.timestamp.desc()).first()
         pending_return_data.append({
             'reel': reel,
@@ -1797,45 +1874,45 @@ def approve_reel(reel_id):
     """Approve a pending reel, production send, or production return"""
     reel = Reel.query.get_or_404(reel_id)
 
-    if reel.status not in ('pending_approval', 'pending_production', 'pending_return'):
+    if reel.status not in (ReelStatus.PENDING_APPROVAL, 'pending_production', ReelStatus.PENDING_RETURN):
         flash('Reel is not pending approval.', 'warning')
         return redirect(url_for('approvals'))
 
     try:
-        if reel.status == 'pending_approval':
-            reel.status = 'in_inventory'
+        if reel.status == ReelStatus.PENDING_APPROVAL:
+            reel.status = ReelStatus.IN_INVENTORY
             log_audit('APPROVE', 'reel', reel.id,
                      description=f'Approved new reel {reel.reel_id_number} (Added by {reel.received_by_user.username if reel.received_by_user else "Unknown"})')
             flash(f'Reel {reel.reel_id_number} approved successfully.', 'success')
 
         elif reel.status == 'pending_production':
-            reel.status = 'in_production'
+            reel.status = ReelStatus.IN_PRODUCTION
             # Update the pending movement to final type
             mov = ReelMovement.query.filter_by(
                 reel_id=reel.id, movement_type='pending_send_production'
             ).order_by(ReelMovement.timestamp.desc()).first()
             if mov:
-                mov.movement_type = 'sent_to_production'
+                mov.movement_type = MovementType.SENT_TO_PRODUCTION
             log_audit('APPROVE', 'reel', reel.id,
                      description=f'Approved sending reel {reel.reel_id_number} to production')
             flash(f'Reel {reel.reel_id_number} approved for production.', 'success')
 
-        elif reel.status == 'pending_return':
+        elif reel.status == ReelStatus.PENDING_RETURN:
             # Process the return with stored weight_used
             mov = ReelMovement.query.filter_by(
-                reel_id=reel.id, movement_type='pending_return_production'
+                reel_id=reel.id, movement_type=MovementType.PENDING_RETURN_PRODUCTION
             ).order_by(ReelMovement.timestamp.desc()).first()
             if mov:
                 weight_used = mov.weight_used or 0
                 remaining = reel.current_weight - weight_used
                 if remaining <= 0:
                     reel.current_weight = 0
-                    reel.status = 'consumed'
-                    mov.movement_type = 'consumed'
+                    reel.status = ReelStatus.CONSUMED
+                    mov.movement_type = MovementType.CONSUMED
                 else:
                     reel.current_weight = remaining
-                    reel.status = 'in_inventory'
-                    mov.movement_type = 'returned_from_production'
+                    reel.status = ReelStatus.IN_INVENTORY
+                    mov.movement_type = MovementType.RETURNED_FROM_PRODUCTION
                 mov.weight_after = reel.current_weight
                 reel.current_machine_id = None
                 log_audit('APPROVE', 'reel', reel.id,
@@ -1857,7 +1934,7 @@ def reject_reel(reel_id):
     """Reject a pending action"""
     reel = Reel.query.get_or_404(reel_id)
 
-    if reel.status not in ('pending_approval', 'pending_production', 'pending_return'):
+    if reel.status not in (ReelStatus.PENDING_APPROVAL, 'pending_production', ReelStatus.PENDING_RETURN):
         flash('Reel is not pending approval.', 'warning')
         return redirect(url_for('approvals'))
 
@@ -1865,7 +1942,7 @@ def reject_reel(reel_id):
         reason = request.form.get('rejection_reason', '').strip()
         reel_id_num = reel.reel_id_number
 
-        if reel.status == 'pending_approval':
+        if reel.status == ReelStatus.PENDING_APPROVAL:
             # Reject new reel: delete it entirely
             ReelMovement.query.filter_by(reel_id=reel.id).delete()
             db.session.delete(reel)
@@ -1878,17 +1955,17 @@ def reject_reel(reel_id):
             ReelMovement.query.filter_by(
                 reel_id=reel.id, movement_type='pending_send_production'
             ).delete()
-            reel.status = 'in_inventory'
+            reel.status = ReelStatus.IN_INVENTORY
             log_audit('REJECT', 'reel', reel.id,
                      description=f'Rejected sending reel {reel_id_num} to production. Reason: {reason}')
             flash(f'Send to production rejected for reel {reel_id_num}.', 'success')
 
-        elif reel.status == 'pending_return':
+        elif reel.status == ReelStatus.PENDING_RETURN:
             # Reject return from production: revert to in_production
             ReelMovement.query.filter_by(
-                reel_id=reel.id, movement_type='pending_return_production'
+                reel_id=reel.id, movement_type=MovementType.PENDING_RETURN_PRODUCTION
             ).delete()
-            reel.status = 'in_production'
+            reel.status = ReelStatus.IN_PRODUCTION
             log_audit('REJECT', 'reel', reel.id,
                      description=f'Rejected return of reel {reel_id_num} from production. Reason: {reason}')
             flash(f'Return from production rejected for reel {reel_id_num}.', 'success')
@@ -1991,7 +2068,7 @@ def daily_report():
 
         # Movements: sent to production
         sent_query = ReelMovement.query.join(Reel).filter(
-            ReelMovement.movement_type == 'sent_to_production',
+            ReelMovement.movement_type == MovementType.SENT_TO_PRODUCTION,
             ReelMovement.timestamp >= range_start,
             ReelMovement.timestamp <= range_end
         )
@@ -2001,7 +2078,7 @@ def daily_report():
 
         # Movements: returned from production
         returned_query = ReelMovement.query.join(Reel).filter(
-            ReelMovement.movement_type == 'returned_from_production',
+            ReelMovement.movement_type == MovementType.RETURNED_FROM_PRODUCTION,
             ReelMovement.timestamp >= range_start,
             ReelMovement.timestamp <= range_end
         )
@@ -2011,7 +2088,7 @@ def daily_report():
 
         # Movements: consumed
         consumed_query = ReelMovement.query.join(Reel).filter(
-            ReelMovement.movement_type == 'consumed',
+            ReelMovement.movement_type == MovementType.CONSUMED,
             ReelMovement.timestamp >= range_start,
             ReelMovement.timestamp <= range_end
         )
@@ -2115,7 +2192,7 @@ def monthly_report():
         total_weight_consumed = db.session.query(
             func.sum(ReelMovement.weight_used)
         ).filter(
-            ReelMovement.movement_type.in_(['returned_from_production', 'consumed']),
+            ReelMovement.movement_type.in_([MovementType.RETURNED_FROM_PRODUCTION, MovementType.CONSUMED]),
             ReelMovement.timestamp >= month_start_dt,
             ReelMovement.timestamp <= month_end_dt
         ).scalar() or 0
@@ -2382,14 +2459,14 @@ def production_report():
     end_dt = datetime.combine(date_to_obj, datetime.max.time())
 
     # --- Section 1: Reels Currently In Production ---
-    current_reels = Reel.query.filter_by(status='in_production').order_by(
+    current_reels = Reel.query.filter_by(status=ReelStatus.IN_PRODUCTION).order_by(
         Reel.material_type_id, Reel.reel_id_number
     ).all()
 
     # --- Section 2: Production History (movements in date range) ---
     history = db.session.query(ReelMovement).filter(
         ReelMovement.movement_type.in_([
-            'sent_to_production', 'returned_from_production', 'consumed'
+            MovementType.SENT_TO_PRODUCTION, MovementType.RETURNED_FROM_PRODUCTION, MovementType.CONSUMED
         ]),
         ReelMovement.timestamp >= start_dt,
         ReelMovement.timestamp <= end_dt
@@ -2398,11 +2475,11 @@ def production_report():
     ).all()
 
     # --- Section 3: Summary stats ---
-    sent_count = sum(1 for m in history if m.movement_type == 'sent_to_production')
-    returned_count = sum(1 for m in history if m.movement_type == 'returned_from_production')
-    consumed_count = sum(1 for m in history if m.movement_type == 'consumed')
+    sent_count = sum(1 for m in history if m.movement_type == MovementType.SENT_TO_PRODUCTION)
+    returned_count = sum(1 for m in history if m.movement_type == MovementType.RETURNED_FROM_PRODUCTION)
+    consumed_count = sum(1 for m in history if m.movement_type == MovementType.CONSUMED)
     total_weight_used = sum(m.weight_used for m in history
-                           if m.movement_type in ('returned_from_production', 'consumed'))
+                           if m.movement_type in (MovementType.RETURNED_FROM_PRODUCTION, MovementType.CONSUMED))
 
     summary = {
         'sent': sent_count,
@@ -2460,7 +2537,7 @@ def _build_stock_pivot_data(reel_width_filter, grade_id_filter, vendor_id_filter
         ).join(MaterialType, Reel.material_type_id == MaterialType.id
         ).join(GSMGrade, Reel.grade_id == GSMGrade.id
         ).filter(ReelMovement.movement_type.in_(
-            ['received', 'returned_from_production', 'sent_to_production']))
+            [MovementType.RECEIVED, MovementType.RETURNED_FROM_PRODUCTION, MovementType.SENT_TO_PRODUCTION]))
         q = _apply_filters(q, reel_width_filter, grade_id_filter, vendor_id_filter)
         return q.group_by(
             MaterialType.name, GSMGrade.gsm_value, Vendor.name, Reel.reel_width
@@ -2483,7 +2560,7 @@ def _build_stock_pivot_data(reel_width_filter, grade_id_filter, vendor_id_filter
         ).join(Vendor, Reel.vendor_id == Vendor.id
         ).join(MaterialType, Reel.material_type_id == MaterialType.id
         ).join(GSMGrade, Reel.grade_id == GSMGrade.id
-        ).filter(Reel.status == 'in_inventory')
+        ).filter(Reel.status == ReelStatus.IN_INVENTORY)
         query = _apply_filters(query, reel_width_filter, grade_id_filter, vendor_id_filter)
         rows = query.group_by(
             MaterialType.name, GSMGrade.gsm_value, Vendor.name, Reel.reel_width
@@ -2520,7 +2597,7 @@ def _build_stock_pivot_data(reel_width_filter, grade_id_filter, vendor_id_filter
     col_totals = {ck: sum(pivot.get(w, {}).get(ck, 0) for w in reel_widths_in_data) for ck in col_keys}
     grand_total = sum(row_totals.values())
 
-    total_reels = Reel.query.filter_by(status='in_inventory').count()
+    total_reels = Reel.query.filter_by(status=ReelStatus.IN_INVENTORY).count()
 
     return dict(
         columns=columns, col_keys=col_keys, material_groups=material_groups,
@@ -2585,7 +2662,7 @@ def overall_stock_report():
         ).join(MaterialType, Reel.material_type_id == MaterialType.id
         ).join(GSMGrade, Reel.grade_id == GSMGrade.id
         ).filter(
-            ReelMovement.movement_type.in_(['received', 'returned_from_production', 'sent_to_production'])
+            ReelMovement.movement_type.in_([MovementType.RECEIVED, MovementType.RETURNED_FROM_PRODUCTION, MovementType.SENT_TO_PRODUCTION])
         )
         q = _apply_filters(q, reel_width_filter, grade_id_filter, vendor_id_filter)
         return q.group_by(
@@ -2634,7 +2711,7 @@ def overall_stock_report():
         ).join(Vendor, Reel.vendor_id == Vendor.id
         ).join(MaterialType, Reel.material_type_id == MaterialType.id
         ).join(GSMGrade, Reel.grade_id == GSMGrade.id
-        ).filter(Reel.status == 'in_inventory')
+        ).filter(Reel.status == ReelStatus.IN_INVENTORY)
         query = _apply_filters(query, reel_width_filter, grade_id_filter, vendor_id_filter)
         rows = query.group_by(
             MaterialType.name, GSMGrade.gsm_value, Vendor.name, Reel.reel_width
@@ -2690,7 +2767,7 @@ def overall_stock_report():
                     diff[w][ck] = curr_val - prev_val
 
     # Count reels in inventory
-    reel_count_q = Reel.query.filter_by(status='in_inventory')
+    reel_count_q = Reel.query.filter_by(status=ReelStatus.IN_INVENTORY)
     reel_count_q = _apply_filters(reel_count_q, reel_width_filter, grade_id_filter, vendor_id_filter)
     total_reels = reel_count_q.count()
 
@@ -2967,7 +3044,7 @@ def upload_excel_inventory():
             success_count = 0
             updated_count = 0
             error_rows = []
-            upload_status = 'pending_approval' if session.get('role') == 'operator' else 'in_inventory'
+            upload_status = ReelStatus.PENDING_APPROVAL if session.get('role') == 'operator' else ReelStatus.IN_INVENTORY
 
             if is_stock_sheet:
                 # --- STOCK SHEET FORMAT ---
@@ -3091,7 +3168,6 @@ def upload_excel_inventory():
 
                             reel = Reel(
                                 reel_id_number=reel_id,
-                                reel_number=reel_id,
                                 vendor_id=v_id,
                                 material_type_id=mt_id,
                                 grade_id=g_id,
@@ -3108,7 +3184,7 @@ def upload_excel_inventory():
 
                             movement = ReelMovement(
                                 reel_id=reel.id,
-                                movement_type='received',
+                                movement_type=MovementType.RECEIVED,
                                 weight_before=0,
                                 weight_after=reel_weight,
                                 weight_used=0,
@@ -3226,7 +3302,6 @@ def upload_excel_inventory():
 
                         reel = Reel(
                             reel_id_number=reel_id,
-                            reel_number=reel_id,
                             vendor_id=v_id,
                             material_type_id=mt_id,
                             grade_id=g_id,
@@ -3245,7 +3320,7 @@ def upload_excel_inventory():
 
                         movement = ReelMovement(
                             reel_id=reel.id,
-                            movement_type='received',
+                            movement_type=MovementType.RECEIVED,
                             weight_before=0,
                             weight_after=reel_weight,
                             weight_used=0,
@@ -3488,7 +3563,7 @@ def export_stock_report():
         ).join(MaterialType, Reel.material_type_id == MaterialType.id
         ).join(GSMGrade, Reel.grade_id == GSMGrade.id
         ).filter(
-            ReelMovement.movement_type.in_(['received', 'returned_from_production', 'sent_to_production'])
+            ReelMovement.movement_type.in_([MovementType.RECEIVED, MovementType.RETURNED_FROM_PRODUCTION, MovementType.SENT_TO_PRODUCTION])
         )
         query = _apply_filters(query)
         rows = query.group_by(
@@ -3504,7 +3579,7 @@ def export_stock_report():
         ).join(MaterialType, Reel.material_type_id == MaterialType.id
         ).join(GSMGrade, Reel.grade_id == GSMGrade.id
         ).join(Vendor, Reel.vendor_id == Vendor.id
-        ).filter(Reel.status == 'in_inventory')
+        ).filter(Reel.status == ReelStatus.IN_INVENTORY)
         query = _apply_filters(query)
         rows = query.group_by(
             MaterialType.name, GSMGrade.gsm_value, Vendor.name, Reel.reel_width
@@ -3694,75 +3769,4 @@ def export_stock_report():
 @login_required
 def export_stock_report_pdf():
     """Export the overall stock report as a PDF file using xhtml2pdf."""
-    from xhtml2pdf import pisa
-    from io import BytesIO
-
-    reel_width_filter = request.form.get('reel_width', '')
-    grade_id_filter   = request.form.get('grade_id', '')
-    vendor_id_filter  = request.form.get('vendor_id', '')
-    month_filter      = request.form.get('report_month', '')
-
-    data = _build_stock_pivot_data(reel_width_filter, grade_id_filter, vendor_id_filter, month_filter)
-
-    # --- Layout calculation: per-column widths sized to content ---
-    CHAR_MM        = 1.5   # mm per character at ~6px font
-    COL_PADDING_MM = 2.0   # total left+right padding per cell
-    REEL_COL_MM    = 12    # reel width labels are 3–4 chars (e.g. "1050")
-    PAGE_HEIGHT_MM = 297
-    MARGIN_MM      = 10    # total horizontal margin (5mm each side)
-
-    # Per-column widths: sized to widest content (data, totals, headers)
-    col_widths_mm = []
-    for col_i, ck in enumerate(data['col_keys']):
-        max_len = 0
-        for w in data['reel_widths_in_data']:
-            val = data['pivot'].get(w, {}).get(ck, 0)
-            if val > 0:
-                max_len = max(max_len, len(str(int(val))))
-        ct = data['col_totals'].get(ck, 0)
-        if ct > 0:
-            max_len = max(max_len, len(str(int(ct))))
-        _, gsm_val, vendor_name = data['columns'][col_i]
-        max_len = max(max_len, len(str(int(gsm_val))), len(vendor_name[:5]))
-        col_widths_mm.append(round(max(8.0, max_len * CHAR_MM + COL_PADDING_MM), 1))
-
-    grand_total_len = len(str(int(data['grand_total']))) if data['grand_total'] else 5
-    TOTAL_COL_MM = max(12.0, round(grand_total_len * CHAR_MM + COL_PADDING_MM + 2, 1))
-
-    total_data_mm = sum(col_widths_mm)
-    page_width_mm = max(297, REEL_COL_MM + total_data_mm + TOTAL_COL_MM + MARGIN_MM)
-    min_col_w = min(col_widths_mm) if col_widths_mm else 10
-    font_size_px = 7 if min_col_w >= 13 else 6 if min_col_w >= 10 else 5
-
-    html = render_template('stock_report_pdf.html',
-        month_filter=month_filter,
-        now=datetime.now(),
-        page_width_mm=page_width_mm,
-        page_height_mm=PAGE_HEIGHT_MM,
-        col_widths_mm=col_widths_mm,
-        reel_col_mm=REEL_COL_MM,
-        total_col_mm=TOTAL_COL_MM,
-        font_size_px=font_size_px,
-        **data
-    )
-
-    pdf_buffer = BytesIO()
-    pisa.CreatePDF(html, dest=pdf_buffer)
-    pdf_buffer.seek(0)
-
-    filename = f"quickpack_stock_{datetime.now().strftime('%Y%m%d')}.pdf"
-    return send_file(pdf_buffer, mimetype='application/pdf',
-                     as_attachment=True, download_name=filename)
-
-
-# ============================================================================
-# MAIN EXECUTION
-# ============================================================================
-
-if __name__ == '__main__':
-    init_db()
-    print("\nStarting Quickpack Inventory System...")
-    print("Access the application at: http://localhost:5000")
-    print("Press CTRL+C to stop the server.\n")
-    app.run(debug=os.environ.get('FLASK_DEBUG', 'false').lower() == 'true',
-            host='0.0.0.0', port=5000)
+ 

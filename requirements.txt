@@ -4,6 +4,9 @@ Flask==3.0.0
 # Flask-SQLAlchemy - Database ORM
 Flask-SQLAlchemy==3.1.1
 
+# Flask-Migrate - Database schema migrations (Alembic wrapper)
+Flask-Migrate==4.0.7
+
 # Werkzeug - Password hashing and security utilities
 Werkzeug==3.0.1
 
@@ -12,6 +15,13 @@ SQLAlchemy==2.0.23
 
 # Python-dotenv - Environment variable management (optional)
 python-dotenv==1.0.0
+
+# Flask-WTF - CSRF protection
+Flask-WTF==1.2.1
+
+# Flask-Limiter - Rate limiting (brute-force protection)
+Flask-Limiter==3.5.0
+
 # xhtml2pdf - PDF generation
 xhtml2pdf==0.2.14
 

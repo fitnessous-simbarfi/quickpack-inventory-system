@@ -89,7 +89,7 @@
                                     <td>{{ reel.material_type.name }}</td>
                                     <td>{{ reel.grade.gsm_value|int }}</td>
                                     <td>{{ reel.reel_width|int }} mm</td>
-                                    <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                                    <td class="text-end">{{ reel.current_weight|to_tons }} kg</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -98,11 +98,30 @@
                 </div>
             </div>
 
+            <!-- Machine / Production Line -->
+            <div class="card mb-3">
+                <div class="card-header bg-secondary text-white">
+                    <i class="bi bi-gear-wide-connected"></i> Production Line
+                </div>
+                <div class="card-body">
+                    <label for="machine_id" class="form-label">
+                        Assign to Machine <span class="text-muted small">(optional)</span>
+                    </label>
+                    <select class="form-select" id="machine_id" name="machine_id">
+                        <option value="">— No machine assigned —</option>
+                        {% for machine in machines %}
+                        <option value="{{ machine.id }}">{{ machine.name }}{% if machine.line_number %} ({{ machine.line_number }}){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">Select the production line this reel is being sent to.</div>
+                </div>
+            </div>
+
             <!-- Notes -->
             <div class="card mb-3">
                 <div class="card-body">
-                    <label for="notes" class="form-label">To Client/Production</label>
-                    <input type="text" class="form-control" id="notes" name="notes" placeholder="Optional - specify destination">
+                    <label for="notes" class="form-label">Notes</label>
+                    <input type="text" class="form-control" id="notes" name="notes" placeholder="Optional - any additional notes">
                 </div>
             </div>
 
@@ -135,6 +154,7 @@
                 <ol class="small">
                     <li>Use the filters to narrow down by Vendor, Paper Type, or GSM</li>
                     <li>Select a reel from the table</li>
+                    <li>Optionally choose the machine / production line</li>
                     <li>Click "Send to Production" to confirm</li>
                 </ol>
                 <div class="alert alert-info mt-3 mb-0">

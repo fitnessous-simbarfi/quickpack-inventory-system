@@ -123,12 +123,12 @@
                 <h6 class="text-muted">Weight Summary</h6>
                 <div class="row text-center">
                     <div class="col-6">
-                        <h4>{{ reel.initial_weight|to_tons }} t</h4>
-                        <small class="text-muted">Initial (t)</small>
+                        <h4>{{ reel.initial_weight|to_tons }} kg</h4>
+                        <small class="text-muted">Initial (kg)</small>
                     </div>
                     <div class="col-6">
-                        <h4>{{ reel.current_weight|to_tons }} t</h4>
-                        <small class="text-muted">Current (t)</small>
+                        <h4>{{ reel.current_weight|to_tons }} kg</h4>
+                        <small class="text-muted">Current (kg)</small>
                     </div>
                 </div>
                 {% set used_pct = ((reel.initial_weight - reel.current_weight) / reel.initial_weight * 100) if reel.initial_weight > 0 else 0 %}
@@ -144,7 +144,7 @@
                 </div>
                 <div class="text-center mt-2">
                     <small class="text-muted">
-                        Used: {{ (reel.initial_weight - reel.current_weight)|to_tons }} t
+                        Used: {{ (reel.initial_weight - reel.current_weight)|to_tons }} kg
                     </small>
                 </div>
             </div>
