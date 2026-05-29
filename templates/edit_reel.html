@@ -16,6 +16,15 @@
         </div>
         {% endif %}
 
+        {% if reel.status == 'rejected' %}
+        <div class="alert alert-danger">
+            <i class="bi bi-x-circle-fill"></i>
+            <strong>Reel Rejected</strong> —
+            {{ reel.rejection_reason or 'No reason provided.' }}
+            <br><small class="mt-1 d-block">Edit the details below and save to resubmit for approval.</small>
+        </div>
+        {% endif %}
+
         {% if operator_edit_locked %}
         <div class="alert alert-danger">
             <i class="bi bi-lock-fill"></i>

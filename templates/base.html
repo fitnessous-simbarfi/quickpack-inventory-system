@@ -117,6 +117,16 @@
                     </li>
                     {% endif %}
 
+                    {% if session.role == 'operator' and rejected_reel_count > 0 %}
+                    <li class="nav-item">
+                        <a class="nav-link text-warning fw-semibold {% if request.endpoint == 'rejected_reels' %}active{% endif %}"
+                           href="{{ url_for('rejected_reels') }}">
+                            <i class="bi bi-x-circle-fill"></i> Rejected Reels
+                            <span class="badge bg-danger ms-1">{{ rejected_reel_count }}</span>
+                        </a>
+                    </li>
+                    {% endif %}
+
                     {% if session.role == 'operator' %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="suggestDropdown" role="button"

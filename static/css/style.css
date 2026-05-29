@@ -653,6 +653,10 @@ canvas {
     background-color: #fef3c7;
     color: #92400e;
 }
+.reel-status-rejected {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
 
 /* Notification bell badge */
 #notif-badge {

@@ -99,7 +99,8 @@ class ReelStatus:
     PENDING_APPROVAL = 'pending_approval'
     PENDING_RETURN   = 'pending_return'
     NEEDS_REVISION   = 'needs_revision'
-    ALL = (IN_INVENTORY, IN_PRODUCTION, CONSUMED, PENDING_APPROVAL, PENDING_RETURN, NEEDS_REVISION)
+    REJECTED         = 'rejected'
+    ALL = (IN_INVENTORY, IN_PRODUCTION, CONSUMED, PENDING_APPROVAL, PENDING_RETURN, NEEDS_REVISION, REJECTED)
 
 
 class MovementType:
@@ -295,6 +296,9 @@ class Reel(db.Model):
     # Operator edit tracking — operators may edit their reel once while pending
     operator_edit_count = db.Column(db.Integer, default=0, nullable=False)
 
+    # Rejection details — stored when an admin/manager rejects a pending reel
+    rejection_reason = db.Column(db.Text, nullable=True)
+
     # Timestamps
     created_at = db.Column(db.DateTime, default=_utcnow)
     updated_at = db.Column(db.DateTime, default=_utcnow, onupdate=_utcnow)
@@ -319,11 +323,13 @@ class Reel(db.Model):
             days_old = (_utcnow() - self.created_at).days
             return days_old <= 7
         if user_role == 'operator':
-            # Operators may edit their own reel once while PENDING_APPROVAL
-            # and again after a NEEDS_REVISION request
+            # Operators may edit their own reel once while PENDING_APPROVAL,
+            # again after a NEEDS_REVISION request, or freely when REJECTED
             if self.received_by != user_id:
                 return False
             if self.status == ReelStatus.NEEDS_REVISION:
+                return True
+            if self.status == ReelStatus.REJECTED:
                 return True
             if self.status == ReelStatus.PENDING_APPROVAL and self.operator_edit_count == 0:
                 return True
@@ -485,6 +491,18 @@ def create_notification(user_id, title, message, notif_type, related_id=None):
         related_id=related_id
     )
     db.session.add(n)
+
+
+@app.context_processor
+def inject_rejected_count():
+    """Inject rejected_reel_count into every template for the operator nav badge."""
+    if session.get('role') == 'operator' and session.get('user_id'):
+        count = Reel.query.filter_by(
+            received_by=session['user_id'],
+            status=ReelStatus.REJECTED
+        ).count()
+        return {'rejected_reel_count': count}
+    return {'rejected_reel_count': 0}
 
 
 def log_audit(action, table_name, record_id=None, old_value=None, new_value=None, description=None):
@@ -1161,7 +1179,8 @@ def edit_reel(reel_id):
     user_role = session.get('role')
     user_id = session.get('user_id')
 
-    allowed_statuses = [ReelStatus.IN_INVENTORY, ReelStatus.PENDING_APPROVAL, ReelStatus.NEEDS_REVISION]
+    allowed_statuses = [ReelStatus.IN_INVENTORY, ReelStatus.PENDING_APPROVAL,
+                        ReelStatus.NEEDS_REVISION, ReelStatus.REJECTED]
     if reel.status not in allowed_statuses:
         flash('Cannot edit a reel in its current state.', 'danger')
         return redirect(url_for('reels'))
@@ -1213,8 +1232,9 @@ def edit_reel(reel_id):
             # Operator edit handling
             if user_role == 'operator':
                 reel.operator_edit_count += 1
-                if reel.status == ReelStatus.NEEDS_REVISION:
+                if reel.status in (ReelStatus.NEEDS_REVISION, ReelStatus.REJECTED):
                     reel.status = ReelStatus.PENDING_APPROVAL
+                    reel.rejection_reason = None
 
             new_values = {
                 'reel_id_number': reel.reel_id_number,
@@ -1257,6 +1277,17 @@ def edit_reel(reel_id):
                          grades=grades,
                          reel_widths=REEL_WIDTHS,
                          operator_edit_locked=operator_edit_locked)
+
+
+@app.route('/reels/rejected')
+@role_required('operator')
+def rejected_reels():
+    """Show the current operator's rejected reels so they can review and resubmit."""
+    reels = Reel.query.filter_by(
+        received_by=session['user_id'],
+        status=ReelStatus.REJECTED
+    ).order_by(Reel.updated_at.desc()).all()
+    return render_template('rejected_reels.html', reels=reels)
 
 
 @app.route('/reels/delete/<int:reel_id>', methods=['POST'])
@@ -1703,6 +1734,49 @@ def edit_vendor(vendor_id):
             flash(f'Error updating vendor: {str(e)}', 'danger')
 
     return render_template('edit_vendor.html', vendor=vendor)
+
+
+@app.route('/vendors/toggle/<int:vendor_id>', methods=['POST'])
+@role_required('admin')
+def toggle_vendor(vendor_id):
+    """Toggle vendor active/inactive status. Admin only."""
+    vendor = Vendor.query.get_or_404(vendor_id)
+    try:
+        vendor.is_active = not vendor.is_active
+        action = 'Activated' if vendor.is_active else 'Deactivated'
+        log_audit('UPDATE', 'vendor', vendor.id,
+                  description=f'{action} vendor: {vendor.name}')
+        db.session.commit()
+        flash(f'Vendor "{vendor.name}" {action.lower()} successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating vendor: {str(e)}', 'danger')
+    return redirect(url_for('vendors'))
+
+
+@app.route('/vendors/delete/<int:vendor_id>', methods=['POST'])
+@role_required('admin')
+def delete_vendor(vendor_id):
+    """Delete a vendor. Blocked if the vendor has any reels. Admin only."""
+    vendor = Vendor.query.get_or_404(vendor_id)
+    if Reel.query.filter_by(vendor_id=vendor.id).first():
+        flash(
+            f'Cannot delete "{vendor.name}" — it has reels associated with it. '
+            'Deactivate it instead.',
+            'danger'
+        )
+        return redirect(url_for('vendors'))
+    try:
+        vendor_name = vendor.name
+        log_audit('DELETE', 'vendor', vendor.id,
+                  description=f'Deleted vendor: {vendor_name}')
+        db.session.delete(vendor)
+        db.session.commit()
+        flash(f'Vendor "{vendor_name}" deleted successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting vendor: {str(e)}', 'danger')
+    return redirect(url_for('vendors'))
 
 
 # ============================================================================
@@ -2188,18 +2262,19 @@ def reject_reel(reel_id):
         submitter_id = reel.received_by
 
         if reel.status == ReelStatus.PENDING_APPROVAL:
-            ReelMovement.query.filter_by(reel_id=reel.id).delete()
-            db.session.delete(reel)
-            log_audit('REJECT', 'reel', reel_id,
+            reel.status = ReelStatus.REJECTED
+            reel.rejection_reason = reason or None
+            log_audit('REJECT', 'reel', reel.id,
                      description=f'Rejected new reel {reel_id_num}. Reason: {reason}')
             reason_text = f' Reason: {reason}' if reason else ''
             create_notification(
                 submitter_id,
                 'Reel Rejected',
-                f'Your reel {reel_id_num} was rejected and removed.{reason_text}',
-                'reel_rejected'
+                f'Your reel {reel_id_num} was rejected.{reason_text} Review and edit it to resubmit.',
+                'reel_rejected',
+                reel.id
             )
-            flash(f'Reel {reel_id_num} rejected and deleted.', 'success')
+            flash(f'Reel {reel_id_num} rejected.', 'success')
 
         elif reel.status == 'pending_production':
             ReelMovement.query.filter_by(
