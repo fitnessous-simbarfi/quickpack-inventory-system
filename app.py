@@ -2743,9 +2743,9 @@ def approve_master_data(suggestion_id):
             )
             db.session.add(record)
         elif suggestion.data_type == 'reel_width':
-            # Reel widths are a constant list; approval marks the suggestion as
-            # approved so it shows permanently in all reel-width dropdowns.
-            pass
+            width_val = float(suggestion.name)
+            if not ReelWidth.query.filter_by(width_mm=width_val).first():
+                db.session.add(ReelWidth(width_mm=width_val))
 
         log_audit('APPROVE', 'pending_master_data', suggestion.id,
                  description=f'Approved {suggestion.data_type}: {suggestion.name}')
