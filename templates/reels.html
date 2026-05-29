@@ -322,6 +322,8 @@
                                         <span class="badge reel-status-pending">Pending Production</span>
                                         {% elif reel.status == 'pending_return' %}
                                         <span class="badge reel-status-pending">Pending Return</span>
+                                        {% elif reel.status == 'needs_revision' %}
+                                        <span class="badge reel-status-revision">Needs Revision</span>
                                         {% endif %}
                                     </td>
                                     <td class="text-muted-col">{{ reel.invoice_number or '—' }}</td>
@@ -342,6 +344,12 @@
                                             {% if reel.status in ['in_inventory', 'pending_approval'] and session.role in ['admin', 'manager'] %}
                                             <a href="{{ url_for('edit_reel', reel_id=reel.id) }}"
                                                class="btn btn-sm btn-warning" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            {% endif %}
+                                            {% if reel.status in ['pending_approval', 'needs_revision'] and session.role == 'operator' and reel.received_by == session.user_id %}
+                                            <a href="{{ url_for('edit_reel', reel_id=reel.id) }}"
+                                               class="btn btn-sm btn-warning" title="Edit (once)">
                                                 <i class="bi bi-pencil"></i>
                                             </a>
                                             {% endif %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications — Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row mb-3 align-items-center">
+    <div class="col">
+        <h2 class="mb-0"><i class="bi bi-bell"></i> Notifications</h2>
+        <p class="text-muted mb-0">Your recent activity updates</p>
+    </div>
+    {% if total > 0 %}
+    <div class="col-auto">
+        <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-check2-all"></i> Mark all as read
+            </button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+{% if total == 0 %}
+<div class="alert alert-info text-center py-5">
+    <i class="bi bi-bell-slash display-4 d-block mb-3 text-muted"></i>
+    <h5>No notifications yet</h5>
+    <p class="mb-0 text-muted">You'll see approval results and master data updates here.</p>
+</div>
+{% else %}
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <ul class="list-group list-group-flush">
+            {% for n in notifications %}
+            <li class="list-group-item d-flex align-items-start gap-3 py-3 {% if not n.is_read %}bg-light{% endif %}">
+                <div class="mt-1">
+                    {% if n.notif_type in ('reel_approved', 'master_approved') %}
+                    <span class="text-success fs-5"><i class="bi bi-check-circle-fill"></i></span>
+                    {% elif n.notif_type in ('reel_rejected', 'master_rejected') %}
+                    <span class="text-danger fs-5"><i class="bi bi-x-circle-fill"></i></span>
+                    {% elif n.notif_type == 'reel_revisit' %}
+                    <span class="text-warning fs-5"><i class="bi bi-arrow-return-left"></i></span>
+                    {% else %}
+                    <span class="text-info fs-5"><i class="bi bi-info-circle-fill"></i></span>
+                    {% endif %}
+                </div>
+                <div class="flex-grow-1">
+                    <div class="d-flex justify-content-between">
+                        <strong class="{% if not n.is_read %}text-dark{% else %}text-muted{% endif %}">{{ n.title }}</strong>
+                        <small class="text-muted ms-3 text-nowrap">{{ n.created_at.strftime('%d %b %Y, %H:%M') }}</small>
+                    </div>
+                    <p class="mb-0 small {% if n.is_read %}text-muted{% endif %}">{{ n.message }}</p>
+                    {% if n.related_id and n.notif_type in ('reel_approved', 'reel_revisit') %}
+                    <a href="{{ url_for('reels') }}" class="btn btn-link btn-sm p-0 mt-1">View reels →</a>
+                    {% endif %}
+                </div>
+                {% if not n.is_read %}
+                <div class="mt-1">
+                    <span class="badge rounded-pill bg-primary" style="width:10px;height:10px;padding:0;display:inline-block">&nbsp;</span>
+                </div>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="card-footer d-flex justify-content-between align-items-center">
+        <small class="text-muted">{{ total }} notifications · page {{ page }} of {{ total_pages }}</small>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('notifications_page', page=page-1) }}">‹</a>
+                </li>
+                {% for p in range(1, total_pages + 1) %}
+                <li class="page-item {% if p == page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('notifications_page', page=p) }}">{{ p }}</a>
+                </li>
+                {% endfor %}
+                <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('notifications_page', page=page+1) }}">›</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

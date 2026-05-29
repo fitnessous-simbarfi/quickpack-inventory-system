@@ -7,6 +7,23 @@
     <div class="col-12">
         <h2><i class="bi bi-pencil"></i> Edit Reel {{ reel.reel_id_number }}</h2>
         <p class="text-muted">Update reel information</p>
+
+        {% if reel.status == 'needs_revision' %}
+        <div class="alert alert-warning">
+            <i class="bi bi-arrow-return-left"></i>
+            <strong>Revision Requested</strong> — A manager has asked you to correct this reel before it can be approved.
+            Edit the details below and save to resubmit.
+        </div>
+        {% endif %}
+
+        {% if operator_edit_locked %}
+        <div class="alert alert-danger">
+            <i class="bi bi-lock-fill"></i>
+            <strong>Edit locked</strong> — You have already used your one-time edit for this reel.
+            Contact a manager if further changes are needed.
+        </div>
+        {% endif %}
+
         <hr>
     </div>
 </div>
@@ -122,8 +139,17 @@
                 <ul class="list-unstyled small">
                     <li><strong>Reel ID:</strong> {{ reel.reel_id_number }}</li>
                     <li><strong>Status:</strong>
-                        <span class="badge bg-success">In Inventory</span>
+                        {% if reel.status == 'needs_revision' %}
+                        <span class="badge reel-status-revision">Needs Revision</span>
+                        {% elif reel.status == 'pending_approval' %}
+                        <span class="badge reel-status-pending">Pending Approval</span>
+                        {% else %}
+                        <span class="badge reel-status-inventory">In Inventory</span>
+                        {% endif %}
                     </li>
+                    {% if reel.operator_edit_count > 0 %}
+                    <li class="mt-1"><small class="text-muted"><i class="bi bi-pencil"></i> Edited {{ reel.operator_edit_count }} time(s)</small></li>
+                    {% endif %}
                     <li><strong>Date Received:</strong> {{ reel.date_received.strftime('%Y-%m-%d') }}</li>
                     <li><strong>Created:</strong> {{ reel.created_at.strftime('%Y-%m-%d %H:%M') }}</li>
                     <li><strong>Last Updated:</strong> {{ reel.updated_at.strftime('%Y-%m-%d %H:%M') }}</li>
