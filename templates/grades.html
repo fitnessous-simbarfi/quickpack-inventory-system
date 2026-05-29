@@ -59,12 +59,48 @@
                                 </td>
                                 <td>{{ grade.created_at.strftime('%Y-%m-%d') }}</td>
                                 <td>
+                                    <div class="d-flex gap-1 flex-wrap">
                                     {% if session.role in ['admin', 'manager'] %}
                                     <a href="{{ url_for('edit_grade', grade_id=grade.id) }}"
                                        class="btn btn-sm btn-warning">
                                         <i class="bi bi-pencil"></i> Edit
                                     </a>
                                     {% endif %}
+                                    {% if session.role == 'admin' %}
+                                    <form method="POST"
+                                          action="{{ url_for('toggle_grade', grade_id=grade.id) }}"
+                                          style="display:inline;">
+                                        <button type="submit"
+                                                class="btn btn-sm {% if grade.is_active %}btn-secondary{% else %}btn-success{% endif %}"
+                                                onclick="return confirm('{% if grade.is_active %}Deactivate{% else %}Activate{% endif %} &quot;{{ grade.name }}&quot;?')">
+                                            {% if grade.is_active %}
+                                            <i class="bi bi-toggle-on"></i> Disable
+                                            {% else %}
+                                            <i class="bi bi-toggle-off"></i> Activate
+                                            {% endif %}
+                                        </button>
+                                    </form>
+                                    {% set has_reels = grade.reels|length > 0 %}
+                                    {% if has_reels %}
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            disabled
+                                            title="Cannot delete — has {{ grade.reels|length }} reel(s). Deactivate instead.">
+                                        <i class="bi bi-trash"></i> Delete
+                                    </button>
+                                    {% else %}
+                                    <form method="POST"
+                                          action="{{ url_for('delete_grade', grade_id=grade.id) }}"
+                                          style="display:inline;">
+                                        <button type="submit"
+                                                class="btn btn-sm btn-danger"
+                                                onclick="return confirm('Permanently delete &quot;{{ grade.name }}&quot;? This cannot be undone.')">
+                                            <i class="bi bi-trash"></i> Delete
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                    {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}

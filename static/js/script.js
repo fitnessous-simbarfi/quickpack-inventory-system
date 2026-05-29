@@ -22,6 +22,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Date input defaults
     setupDateInputs();
+
+    // Table search
+    setupTableSearch();
 });
 
 // ============================================================================
@@ -278,12 +281,20 @@ function setupTableSearch() {
 
         input.addEventListener('input', function() {
             const searchTerm = this.value.toLowerCase();
-            const rows = table.tBodies[0].querySelectorAll('tr');
+            const tbody = table.tBodies[0];
+            const noResults = tbody.querySelector('[data-no-results]');
+            const rows = tbody.querySelectorAll('tr:not([data-no-results])');
 
+            let anyVisible = false;
             rows.forEach(function(row) {
-                const text = row.textContent.toLowerCase();
-                row.style.display = text.includes(searchTerm) ? '' : 'none';
+                const matches = row.textContent.toLowerCase().includes(searchTerm);
+                row.style.display = matches ? '' : 'none';
+                if (matches) anyVisible = true;
             });
+
+            if (noResults) {
+                noResults.style.display = anyVisible ? 'none' : '';
+            }
         });
     });
 }

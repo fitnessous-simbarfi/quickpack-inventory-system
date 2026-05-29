@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Add Reel Width - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-plus-circle"></i> Add Reel Width</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('add_reel_width') }}">
+                    <div class="mb-3">
+                        <label for="width_mm" class="form-label fw-semibold">Width (mm) <span class="text-danger">*</span></label>
+                        <input type="number"
+                               class="form-control"
+                               id="width_mm"
+                               name="width_mm"
+                               min="1"
+                               step="1"
+                               placeholder="e.g. 1050"
+                               required>
+                        <div class="form-text">Enter width in millimetres. Must be a positive whole number.</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save"></i> Save
+                        </button>
+                        <a href="{{ url_for('reel_widths') }}" class="btn btn-secondary">
+                            <i class="bi bi-arrow-left"></i> Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

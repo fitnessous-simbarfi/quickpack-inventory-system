@@ -216,6 +216,20 @@ class GSMGrade(db.Model):
         return f'<GSMGrade {self.name}>'
 
 
+class ReelWidth(db.Model):
+    """Reel width master data — defines the standard widths available when adding reels."""
+    __tablename__ = 'reel_width'
+
+    id = db.Column(db.Integer, primary_key=True)
+    width_mm = db.Column(db.Float, unique=True, nullable=False)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=_utcnow)
+    updated_at = db.Column(db.DateTime, default=_utcnow, onupdate=_utcnow)
+
+    def __repr__(self):
+        return f'<ReelWidth {self.width_mm}mm>'
+
+
 class MaterialEntry(db.Model):
     """LEGACY - Main table for material entries (kept for historical data)"""
     __tablename__ = 'material_entry'
@@ -1147,23 +1161,20 @@ def add_reel():
         data_type='material_type', status='pending', submitted_by=session['user_id']
     ).order_by(PendingMasterData.name).all()
 
-    # Merge approved custom widths + current user's pending widths into the width list
-    approved_widths = PendingMasterData.query.filter_by(
-        data_type='reel_width', status='approved'
-    ).all()
+    # Pending width suggestions from the current user (still usable before approval)
     pending_widths = PendingMasterData.query.filter_by(
         data_type='reel_width', status='pending', submitted_by=session['user_id']
     ).order_by(PendingMasterData.name).all()
-    extra_approved = sorted(set(
-        int(float(w.name)) for w in approved_widths if w.name.strip().lstrip('-').replace('.','',1).isdigit()
-    ))
-    combined_widths = sorted(set(REEL_WIDTHS) | set(extra_approved))
+    reel_widths_list = [
+        int(w.width_mm)
+        for w in ReelWidth.query.filter_by(is_active=True).order_by(ReelWidth.width_mm).all()
+    ]
 
     return render_template('add_reel.html',
                          material_types=material_types,
                          vendors=vendors,
                          grades=grades,
-                         reel_widths=combined_widths,
+                         reel_widths=reel_widths_list,
                          today=_utcnow().date(),
                          pending_vendors=pending_vendors,
                          pending_grades=pending_grades,
@@ -1270,12 +1281,21 @@ def edit_reel(reel_id):
         reel.operator_edit_count > 0
     )
 
+    reel_widths_list = [
+        int(w.width_mm)
+        for w in ReelWidth.query.filter_by(is_active=True).order_by(ReelWidth.width_mm).all()
+    ]
+    # Ensure the reel's current width is always selectable even if deactivated
+    if reel.reel_width and int(reel.reel_width) not in reel_widths_list:
+        reel_widths_list = sorted(reel_widths_list + [int(reel.reel_width)])
+
+
     return render_template('edit_reel.html',
                          reel=reel,
                          material_types=material_types,
                          vendors=vendors,
                          grades=grades,
-                         reel_widths=REEL_WIDTHS,
+                         reel_widths=reel_widths_list,
                          operator_edit_locked=operator_edit_locked)
 
 
@@ -1641,6 +1661,49 @@ def edit_material_type(material_type_id):
     return render_template('edit_material_type.html', material_type=material_type)
 
 
+@app.route('/material_types/toggle/<int:material_type_id>', methods=['POST'])
+@role_required('admin')
+def toggle_material_type(material_type_id):
+    """Toggle material type active/inactive status. Admin only."""
+    material_type = MaterialType.query.get_or_404(material_type_id)
+    try:
+        material_type.is_active = not material_type.is_active
+        action = 'Activated' if material_type.is_active else 'Deactivated'
+        log_audit('UPDATE', 'material_type', material_type.id,
+                  description=f'{action} material type: {material_type.name}')
+        db.session.commit()
+        flash(f'Material type "{material_type.name}" {action.lower()} successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating material type: {str(e)}', 'danger')
+    return redirect(url_for('material_types'))
+
+
+@app.route('/material_types/delete/<int:material_type_id>', methods=['POST'])
+@role_required('admin')
+def delete_material_type(material_type_id):
+    """Delete a material type. Blocked if it has reels associated. Admin only."""
+    material_type = MaterialType.query.get_or_404(material_type_id)
+    if Reel.query.filter_by(material_type_id=material_type.id).first():
+        flash(
+            f'Cannot delete "{material_type.name}" — it has reels associated with it. '
+            'Deactivate it instead.',
+            'danger'
+        )
+        return redirect(url_for('material_types'))
+    try:
+        name = material_type.name
+        log_audit('DELETE', 'material_type', material_type.id,
+                  description=f'Deleted material type: {name}')
+        db.session.delete(material_type)
+        db.session.commit()
+        flash(f'Material type "{name}" deleted successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting material type: {str(e)}', 'danger')
+    return redirect(url_for('material_types'))
+
+
 # ============================================================================
 # VENDORS MANAGEMENT
 # ============================================================================
@@ -1982,6 +2045,183 @@ def edit_grade(grade_id):
             flash(f'Error updating grade: {str(e)}', 'danger')
 
     return render_template('edit_grade.html', grade=grade)
+
+
+@app.route('/grades/toggle/<int:grade_id>', methods=['POST'])
+@role_required('admin')
+def toggle_grade(grade_id):
+    """Toggle grade active/inactive status. Admin only."""
+    grade = GSMGrade.query.get_or_404(grade_id)
+    try:
+        grade.is_active = not grade.is_active
+        action = 'Activated' if grade.is_active else 'Deactivated'
+        log_audit('UPDATE', 'gsm_grade', grade.id,
+                  description=f'{action} grade: {grade.name}')
+        db.session.commit()
+        flash(f'Grade "{grade.name}" {action.lower()} successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating grade: {str(e)}', 'danger')
+    return redirect(url_for('grades'))
+
+
+@app.route('/grades/delete/<int:grade_id>', methods=['POST'])
+@role_required('admin')
+def delete_grade(grade_id):
+    """Delete a grade. Blocked if any reels reference it. Admin only."""
+    grade = GSMGrade.query.get_or_404(grade_id)
+    if Reel.query.filter_by(grade_id=grade.id).first():
+        flash(
+            f'Cannot delete "{grade.name}" — it has reels associated with it. '
+            'Deactivate it instead.',
+            'danger'
+        )
+        return redirect(url_for('grades'))
+    try:
+        name = grade.name
+        log_audit('DELETE', 'gsm_grade', grade.id,
+                  description=f'Deleted grade: {name}')
+        db.session.delete(grade)
+        db.session.commit()
+        flash(f'Grade "{name}" deleted successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting grade: {str(e)}', 'danger')
+    return redirect(url_for('grades'))
+
+
+# ============================================================================
+# REEL WIDTHS MANAGEMENT
+# ============================================================================
+
+@app.route('/reel-widths')
+@login_required
+def reel_widths():
+    """View all reel width master data."""
+    widths = ReelWidth.query.order_by(ReelWidth.width_mm).all()
+    return render_template('reel_widths.html', widths=widths)
+
+
+@app.route('/reel-widths/add', methods=['GET', 'POST'])
+@role_required('admin', 'manager')
+def add_reel_width():
+    """Add a new reel width. Admin and Manager only."""
+    if request.method == 'POST':
+        try:
+            raw = (request.form.get('width_mm') or '').strip()
+            if not raw:
+                flash('Width value is required.', 'danger')
+                return redirect(url_for('add_reel_width'))
+            width_mm = float(raw)
+            if width_mm <= 0:
+                flash('Width must be a positive number.', 'danger')
+                return redirect(url_for('add_reel_width'))
+
+            existing = ReelWidth.query.filter_by(width_mm=width_mm).first()
+            if existing:
+                flash(f'{int(width_mm)} mm already exists in the master list.', 'danger')
+                return redirect(url_for('add_reel_width'))
+
+            rw = ReelWidth(width_mm=width_mm)
+            db.session.add(rw)
+            db.session.flush()
+            log_audit('CREATE', 'reel_width', rw.id,
+                      description=f'Added reel width: {int(width_mm)} mm')
+            db.session.commit()
+            flash(f'Reel width {int(width_mm)} mm added successfully.', 'success')
+            return redirect(url_for('reel_widths'))
+        except ValueError:
+            flash('Width must be a valid number.', 'danger')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error adding reel width: {str(e)}', 'danger')
+    return render_template('add_reel_width.html')
+
+
+@app.route('/reel-widths/edit/<int:width_id>', methods=['GET', 'POST'])
+@role_required('admin', 'manager')
+def edit_reel_width(width_id):
+    """Edit a reel width. Admin and Manager only."""
+    rw = ReelWidth.query.get_or_404(width_id)
+
+    if request.method == 'POST':
+        try:
+            raw = (request.form.get('width_mm') or '').strip()
+            if not raw:
+                flash('Width value is required.', 'danger')
+                return redirect(url_for('edit_reel_width', width_id=width_id))
+            width_mm = float(raw)
+            if width_mm <= 0:
+                flash('Width must be a positive number.', 'danger')
+                return redirect(url_for('edit_reel_width', width_id=width_id))
+
+            existing = ReelWidth.query.filter(
+                ReelWidth.width_mm == width_mm, ReelWidth.id != width_id
+            ).first()
+            if existing:
+                flash(f'{int(width_mm)} mm already exists in the master list.', 'danger')
+                return redirect(url_for('edit_reel_width', width_id=width_id))
+
+            old_mm = rw.width_mm
+            rw.width_mm = width_mm
+            rw.is_active = request.form.get('is_active') == 'on'
+            log_audit('UPDATE', 'reel_width', rw.id,
+                      old_value={'width_mm': old_mm},
+                      new_value={'width_mm': width_mm},
+                      description=f'Updated reel width #{width_id}')
+            db.session.commit()
+            flash(f'Reel width updated to {int(width_mm)} mm.', 'success')
+            return redirect(url_for('reel_widths'))
+        except ValueError:
+            flash('Width must be a valid number.', 'danger')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error updating reel width: {str(e)}', 'danger')
+
+    return render_template('edit_reel_width.html', rw=rw)
+
+
+@app.route('/reel-widths/toggle/<int:width_id>', methods=['POST'])
+@role_required('admin')
+def toggle_reel_width(width_id):
+    """Toggle reel width active/inactive. Admin only."""
+    rw = ReelWidth.query.get_or_404(width_id)
+    try:
+        rw.is_active = not rw.is_active
+        action = 'Activated' if rw.is_active else 'Deactivated'
+        log_audit('UPDATE', 'reel_width', rw.id,
+                  description=f'{action} reel width: {int(rw.width_mm)} mm')
+        db.session.commit()
+        flash(f'Reel width {int(rw.width_mm)} mm {action.lower()} successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating reel width: {str(e)}', 'danger')
+    return redirect(url_for('reel_widths'))
+
+
+@app.route('/reel-widths/delete/<int:width_id>', methods=['POST'])
+@role_required('admin')
+def delete_reel_width(width_id):
+    """Delete a reel width. Blocked if any reels use it. Admin only."""
+    rw = ReelWidth.query.get_or_404(width_id)
+    if Reel.query.filter_by(reel_width=rw.width_mm).first():
+        flash(
+            f'Cannot delete {int(rw.width_mm)} mm — reels exist with this width. '
+            'Deactivate it instead.',
+            'danger'
+        )
+        return redirect(url_for('reel_widths'))
+    try:
+        mm = int(rw.width_mm)
+        log_audit('DELETE', 'reel_width', rw.id,
+                  description=f'Deleted reel width: {mm} mm')
+        db.session.delete(rw)
+        db.session.commit()
+        flash(f'Reel width {mm} mm deleted successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting reel width: {str(e)}', 'danger')
+    return redirect(url_for('reel_widths'))
 
 
 # ============================================================================

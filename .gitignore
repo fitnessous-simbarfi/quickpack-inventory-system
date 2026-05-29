@@ -18,6 +18,9 @@ Thumbs.db
 Desktop.ini
 nul
 
+# Virtual environment
+venv/
+
 # Excel test files
 *.xlsx
 *.jpeg

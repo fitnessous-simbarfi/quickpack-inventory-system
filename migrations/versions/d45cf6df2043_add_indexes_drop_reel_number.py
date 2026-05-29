@@ -11,6 +11,7 @@ Changes:
 """
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
 # revision identifiers, used by Alembic.
 revision = 'd45cf6df2043'
@@ -19,20 +20,38 @@ branch_labels = None
 depends_on = None
 
 
+def _existing_indexes(inspector, table):
+    return {idx['name'] for idx in inspector.get_indexes(table)}
+
+
 def upgrade():
-    # Drop the redundant reel_number column
+    bind = op.get_bind()
+    inspector = inspect(bind)
+    reel_columns = [c['name'] for c in inspector.get_columns('reel')]
+    reel_indexes = _existing_indexes(inspector, 'reel')
+    rm_indexes = _existing_indexes(inspector, 'reel_movement')
+
     with op.batch_alter_table('reel', schema=None) as batch_op:
-        batch_op.drop_column('reel_number')
-        batch_op.create_index('ix_reel_status',        ['status'])
-        batch_op.create_index('ix_reel_vendor',        ['vendor_id'])
-        batch_op.create_index('ix_reel_material_type', ['material_type_id'])
-        batch_op.create_index('ix_reel_date_received', ['date_received'])
-        batch_op.create_index('ix_reel_grade',         ['grade_id'])
+        if 'reel_number' in reel_columns:
+            batch_op.drop_column('reel_number')
+        if 'ix_reel_status' not in reel_indexes:
+            batch_op.create_index('ix_reel_status',        ['status'])
+        if 'ix_reel_vendor' not in reel_indexes:
+            batch_op.create_index('ix_reel_vendor',        ['vendor_id'])
+        if 'ix_reel_material_type' not in reel_indexes:
+            batch_op.create_index('ix_reel_material_type', ['material_type_id'])
+        if 'ix_reel_date_received' not in reel_indexes:
+            batch_op.create_index('ix_reel_date_received', ['date_received'])
+        if 'ix_reel_grade' not in reel_indexes:
+            batch_op.create_index('ix_reel_grade',         ['grade_id'])
 
     with op.batch_alter_table('reel_movement', schema=None) as batch_op:
-        batch_op.create_index('ix_reel_movement_reel_id',       ['reel_id'])
-        batch_op.create_index('ix_reel_movement_timestamp',     ['timestamp'])
-        batch_op.create_index('ix_reel_movement_movement_type', ['movement_type'])
+        if 'ix_reel_movement_reel_id' not in rm_indexes:
+            batch_op.create_index('ix_reel_movement_reel_id',       ['reel_id'])
+        if 'ix_reel_movement_timestamp' not in rm_indexes:
+            batch_op.create_index('ix_reel_movement_timestamp',     ['timestamp'])
+        if 'ix_reel_movement_movement_type' not in rm_indexes:
+            batch_op.create_index('ix_reel_movement_movement_type', ['movement_type'])
 
 
 def downgrade():
