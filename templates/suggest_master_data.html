@@ -12,6 +12,8 @@
                     <i class="bi bi-building-add"></i> Suggest New Vendor
                     {% elif data_type == 'material_type' %}
                     <i class="bi bi-box-seam"></i> Suggest New Material Type
+                    {% elif data_type == 'reel_width' %}
+                    <i class="bi bi-arrows-expand"></i> Suggest New Reel Size / Width
                     {% else %}
                     <i class="bi bi-star"></i> Suggest New GSM / Grade
                     {% endif %}
@@ -38,11 +40,28 @@
                        class="btn btn-sm {% if data_type == 'grade' %}btn-primary{% else %}btn-outline-primary{% endif %}">
                         <i class="bi bi-star"></i> GSM / Grade
                     </a>
+                    <a href="{{ url_for('suggest_master_data', type='reel_width') }}"
+                       class="btn btn-sm {% if data_type == 'reel_width' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                        <i class="bi bi-arrows-expand"></i> Reel Width
+                    </a>
                 </div>
 
                 <form method="POST" action="{{ url_for('suggest_master_data') }}" class="needs-validation" novalidate id="suggestForm">
                     <input type="hidden" name="data_type" value="{{ data_type }}">
 
+                    {% if data_type == 'reel_width' %}
+                    <!-- Reel width suggestion: one numeric field -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Reel Width (mm) <span class="text-danger">*</span>
+                        </label>
+                        <input type="number" name="name" class="form-control" required
+                               min="1" step="1" placeholder="e.g. 1600"
+                               oninput="document.getElementById('descriptionField').value = this.value ? this.value + ' mm Reel Width' : ''">
+                        <div class="form-text">Enter the reel width in millimetres.</div>
+                        <div class="invalid-feedback">Width is required.</div>
+                    </div>
+                    {% else %}
                     <div class="mb-3">
                         <label class="form-label fw-semibold">
                             {% if data_type == 'vendor' %}Vendor Name
@@ -54,6 +73,7 @@
                                placeholder="e.g. {% if data_type == 'vendor' %}Apex Paper Mills{% elif data_type == 'material_type' %}Recycled Liner{% else %}160 GSM{% endif %}">
                         <div class="invalid-feedback">Name is required.</div>
                     </div>
+                    {% endif %}
 
                     {% if data_type == 'grade' %}
                     <div class="mb-3">
@@ -77,7 +97,7 @@
                     <div class="mb-4">
                         <label class="form-label fw-semibold">Description <span class="text-muted fw-normal">(optional)</span></label>
                         <textarea name="description" id="descriptionField" class="form-control" rows="2"
-                                  placeholder="{% if data_type == 'grade' %}Auto-filled when GSM is selected — edit if needed{% else %}Any notes that help identify this {{ data_type|replace('_',' ') }}…{% endif %}"></textarea>
+                                  placeholder="{% if data_type == 'grade' %}Auto-filled when GSM is selected — edit if needed{% elif data_type == 'reel_width' %}Auto-filled — edit if needed{% else %}Any notes that help identify this {{ data_type|replace('_',' ') }}…{% endif %}"></textarea>
                     </div>
 
                     <div class="d-flex gap-2">

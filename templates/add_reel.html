@@ -108,7 +108,19 @@
                                 {% for w in reel_widths %}
                                 <option value="{{ w }}">{{ w }} mm</option>
                                 {% endfor %}
+                                {% if pending_widths %}
+                                <optgroup label="⏳ My Pending Suggestions">
+                                    {% for pw in pending_widths %}
+                                    <option value="{{ pw.name }}">{{ pw.name }} mm (pending approval)</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endif %}
                             </select>
+                            {% if session.role == 'operator' %}
+                            <a href="{{ url_for('suggest_master_data', type='reel_width') }}" class="form-text text-primary text-decoration-none">
+                                <i class="bi bi-plus-circle"></i> Suggest a new size
+                            </a>
+                            {% endif %}
                         </div>
                     </div>
 

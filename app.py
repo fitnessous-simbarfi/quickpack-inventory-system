@@ -1129,15 +1129,28 @@ def add_reel():
         data_type='material_type', status='pending', submitted_by=session['user_id']
     ).order_by(PendingMasterData.name).all()
 
+    # Merge approved custom widths + current user's pending widths into the width list
+    approved_widths = PendingMasterData.query.filter_by(
+        data_type='reel_width', status='approved'
+    ).all()
+    pending_widths = PendingMasterData.query.filter_by(
+        data_type='reel_width', status='pending', submitted_by=session['user_id']
+    ).order_by(PendingMasterData.name).all()
+    extra_approved = sorted(set(
+        int(float(w.name)) for w in approved_widths if w.name.strip().lstrip('-').replace('.','',1).isdigit()
+    ))
+    combined_widths = sorted(set(REEL_WIDTHS) | set(extra_approved))
+
     return render_template('add_reel.html',
                          material_types=material_types,
                          vendors=vendors,
                          grades=grades,
-                         reel_widths=REEL_WIDTHS,
+                         reel_widths=combined_widths,
                          today=_utcnow().date(),
                          pending_vendors=pending_vendors,
                          pending_grades=pending_grades,
-                         pending_material_types=pending_material_types)
+                         pending_material_types=pending_material_types,
+                         pending_widths=pending_widths)
 
 
 @app.route('/reels/edit/<int:reel_id>', methods=['GET', 'POST'])
@@ -2303,7 +2316,7 @@ def notifications_page():
 def suggest_master_data():
     """Operator form to suggest new vendor, material type, or GSM grade."""
     data_type = request.args.get('type', 'vendor')
-    if data_type not in ('vendor', 'material_type', 'grade'):
+    if data_type not in ('vendor', 'material_type', 'grade', 'reel_width'):
         data_type = 'vendor'
 
     if request.method == 'POST':
@@ -2414,6 +2427,10 @@ def approve_master_data(suggestion_id):
                 description=suggestion.description
             )
             db.session.add(record)
+        elif suggestion.data_type == 'reel_width':
+            # Reel widths are a constant list; approval marks the suggestion as
+            # approved so it shows permanently in all reel-width dropdowns.
+            pass
 
         log_audit('APPROVE', 'pending_master_data', suggestion.id,
                  description=f'Approved {suggestion.data_type}: {suggestion.name}')
