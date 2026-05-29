@@ -66,13 +66,6 @@
                                         class="bi bi-plus-circle"></i> Add New Reel</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('upload_excel_inventory') }}"><i
                                         class="bi bi-upload"></i> Upload from Excel</a></li>
-                            {% if session.role in ['admin', 'manager'] %}
-                            <li>
-                                <hr class="dropdown-divider">
-                            </li>
-                            <li><a class="dropdown-item" href="{{ url_for('approvals') }}"><i
-                                        class="bi bi-check-circle"></i> Pending Approvals</a></li>
-                            {% endif %}
                             {% if session.role == 'operator' %}
                             <li>
                                 <hr class="dropdown-divider">
@@ -94,6 +87,15 @@
                                         class="bi bi-box-arrow-in-left"></i> Return from Production</a></li>
                         </ul>
                     </li>
+
+                    {% if session.role in ['admin', 'manager'] %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'approvals' %}active{% endif %}"
+                           href="{{ url_for('approvals') }}">
+                            <i class="bi bi-check2-circle"></i> Approvals
+                        </a>
+                    </li>
+                    {% endif %}
 
                     {% if session.role == 'admin' %}
                     <li class="nav-item dropdown">
