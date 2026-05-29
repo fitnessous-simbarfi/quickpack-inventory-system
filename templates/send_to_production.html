@@ -23,9 +23,9 @@
                 <div class="card-body">
                     <!-- Search bar -->
                     <div class="mb-3">
-                        <label for="searchReel" class="form-label">Search by Reel ID</label>
+                        <label for="searchReel" class="form-label">Search by Width or GSM</label>
                         <input type="text" class="form-control" id="searchReel"
-                               placeholder="e.g. QP-001…" oninput="filterReels()">
+                               placeholder="e.g. 1000 or 160…" oninput="filterReels()">
                     </div>
                     <!-- Dropdown filters -->
                     <div class="row g-3">
@@ -200,8 +200,9 @@ function filterReels() {
         var matchType   = !type   || row.dataset.type   === type;
         var matchGSM    = !gsm    || row.dataset.gsm    === gsm;
         var matchWidth  = !width  || row.dataset.width  === width;
-        var reelIdCell  = row.querySelector('td:nth-child(2)');
-        var matchSearch = !search || (reelIdCell && reelIdCell.textContent.trim().toLowerCase().includes(search));
+        var matchSearch = !search
+            || row.dataset.width.includes(search)
+            || row.dataset.gsm.includes(search);
         var show = matchVendor && matchType && matchGSM && matchWidth && matchSearch;
         row.style.display = show ? '' : 'none';
         if (show) visible++;
