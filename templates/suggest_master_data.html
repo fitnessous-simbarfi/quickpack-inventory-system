@@ -40,7 +40,7 @@
                     </a>
                 </div>
 
-                <form method="POST" action="{{ url_for('suggest_master_data') }}" class="needs-validation" novalidate>
+                <form method="POST" action="{{ url_for('suggest_master_data') }}" class="needs-validation" novalidate id="suggestForm">
                     <input type="hidden" name="data_type" value="{{ data_type }}">
 
                     <div class="mb-3">
@@ -58,17 +58,26 @@
                     {% if data_type == 'grade' %}
                     <div class="mb-3">
                         <label class="form-label fw-semibold">GSM Value <span class="text-danger">*</span></label>
-                        <input type="number" name="gsm_value" class="form-control" step="0.1" min="1"
-                               placeholder="e.g. 160" required>
-                        <div class="form-text">Grams per square metre.</div>
-                        <div class="invalid-feedback">GSM value is required.</div>
+                        <!-- Hidden input carries selected value on submit -->
+                        <input type="hidden" name="gsm_value" id="gsm_value_input">
+                        <div class="d-flex flex-wrap gap-2 mb-1">
+                            {% for g in gsm_values %}
+                            <button type="button"
+                                    class="btn btn-outline-secondary btn-sm gsm-btn"
+                                    data-value="{{ g }}">{{ g }} GSM</button>
+                            {% endfor %}
+                        </div>
+                        <div class="form-text">Select the GSM value for this grade.</div>
+                        <div id="gsm-error" class="text-danger small" style="display:none;">
+                            Please select a GSM value.
+                        </div>
                     </div>
                     {% endif %}
 
                     <div class="mb-4">
                         <label class="form-label fw-semibold">Description <span class="text-muted fw-normal">(optional)</span></label>
-                        <textarea name="description" class="form-control" rows="2"
-                                  placeholder="Any notes that help identify this {{ data_type|replace('_',' ') }}…"></textarea>
+                        <textarea name="description" id="descriptionField" class="form-control" rows="2"
+                                  placeholder="{% if data_type == 'grade' %}Auto-filled when GSM is selected — edit if needed{% else %}Any notes that help identify this {{ data_type|replace('_',' ') }}…{% endif %}"></textarea>
                     </div>
 
                     <div class="d-flex gap-2">
@@ -82,4 +91,58 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if data_type == 'grade' %}
+<script>
+(function () {
+    var gsmInput   = document.getElementById('gsm_value_input');
+    var gsmError   = document.getElementById('gsm-error');
+    var descField  = document.getElementById('descriptionField');
+    var form       = document.getElementById('suggestForm');
+
+    // GSM box selection
+    document.querySelectorAll('.gsm-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            // Deselect all
+            document.querySelectorAll('.gsm-btn').forEach(function (b) {
+                b.classList.remove('btn-secondary', 'active');
+                b.classList.add('btn-outline-secondary');
+            });
+            // Select clicked
+            this.classList.remove('btn-outline-secondary');
+            this.classList.add('btn-secondary', 'active');
+            // Set hidden value
+            gsmInput.value = this.dataset.value;
+            if (gsmError) gsmError.style.display = 'none';
+            // Auto-fill description (unless manually edited)
+            if (descField && !descField.dataset.manuallyEdited) {
+                descField.value = this.dataset.value + ' GSM Grade';
+            }
+        });
+    });
+
+    // Track manual edits to description
+    if (descField) {
+        descField.addEventListener('input', function () {
+            this.dataset.manuallyEdited = '1';
+        });
+    }
+
+    // Validate GSM selection before submit
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            if (!gsmInput.value) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (gsmError) gsmError.style.display = '';
+                // Scroll to GSM section
+                document.querySelector('.gsm-btn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    }
+})();
+</script>
+{% endif %}
 {% endblock %}

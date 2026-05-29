@@ -808,6 +808,10 @@ REEL_WIDTHS = [780, 800, 820, 850, 900, 910, 950, 1000, 1015, 1050, 1070, 1100,
                1120, 1150, 1170, 1200, 1250, 1270, 1300, 1320, 1350, 1370, 1400,
                1450, 1500, 1800, 1850, 2000, 2330, 2450, 2500]
 
+# Common GSM values for grade suggestion boxes
+GSM_VALUES = [60, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125,
+              130, 135, 140, 150, 160, 165, 175, 200, 225, 250, 300]
+
 
 @app.route('/reels')
 @login_required
@@ -1355,12 +1359,14 @@ def send_to_production():
     vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
     material_types = MaterialType.query.filter_by(is_active=True).order_by(MaterialType.name).all()
     grades = GSMGrade.query.filter_by(is_active=True).order_by(GSMGrade.gsm_value).all()
+    reel_widths = sorted(set(int(r.reel_width) for r in available_reels))
 
     return render_template('send_to_production.html',
                          available_reels=available_reels,
                          vendors=vendors,
                          material_types=material_types,
-                         grades=grades)
+                         grades=grades,
+                         reel_widths=reel_widths)
 
 
 @app.route('/production/return', methods=['GET', 'POST'])
@@ -2367,7 +2373,8 @@ def suggest_master_data():
             db.session.rollback()
             flash(f'Error submitting suggestion: {str(e)}', 'danger')
 
-    return render_template('suggest_master_data.html', data_type=data_type)
+    return render_template('suggest_master_data.html', data_type=data_type,
+                         gsm_values=GSM_VALUES)
 
 
 @app.route('/master-data/my-suggestions')

@@ -21,8 +21,15 @@
                     <i class="bi bi-funnel"></i> Filter Reels
                 </div>
                 <div class="card-body">
+                    <!-- Search bar -->
+                    <div class="mb-3">
+                        <label for="searchReel" class="form-label">Search by Reel ID</label>
+                        <input type="text" class="form-control" id="searchReel"
+                               placeholder="e.g. QP-001…" oninput="filterReels()">
+                    </div>
+                    <!-- Dropdown filters -->
                     <div class="row g-3">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label for="filterVendor" class="form-label">Vendor</label>
                             <select class="form-select" id="filterVendor" onchange="filterReels()">
                                 <option value="">All Vendors</option>
@@ -31,7 +38,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label for="filterType" class="form-label">Paper Type</label>
                             <select class="form-select" id="filterType" onchange="filterReels()">
                                 <option value="">All Types</option>
@@ -40,12 +47,21 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label for="filterGSM" class="form-label">GSM</label>
                             <select class="form-select" id="filterGSM" onchange="filterReels()">
                                 <option value="">All GSM</option>
                                 {% for g in grades %}
                                 <option value="{{ g.gsm_value|int }}">{{ g.gsm_value|int }} GSM</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="filterWidth" class="form-label">Reel Width</label>
+                            <select class="form-select" id="filterWidth" onchange="filterReels()">
+                                <option value="">All Sizes</option>
+                                {% for w in reel_widths %}
+                                <option value="{{ w }}">{{ w }} mm</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -69,7 +85,7 @@
                                     <th>Paper Type</th>
                                     <th>GSM</th>
                                     <th>Width</th>
-                                    <th class="text-end">Weight (t)</th>
+                                    <th class="text-end">Weight (kg)</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -77,7 +93,8 @@
                                 <tr class="reel-row"
                                     data-vendor="{{ reel.vendor.name }}"
                                     data-type="{{ reel.material_type.name }}"
-                                    data-gsm="{{ reel.grade.gsm_value|int }}">
+                                    data-gsm="{{ reel.grade.gsm_value|int }}"
+                                    data-width="{{ reel.reel_width|int }}">
                                     <td>
                                         <input type="radio" name="reel_id" value="{{ reel.id }}"
                                                class="form-check-input" required
@@ -152,7 +169,8 @@
             </div>
             <div class="card-body">
                 <ol class="small">
-                    <li>Use the filters to narrow down by Vendor, Paper Type, or GSM</li>
+                    <li>Use the search bar to find a reel by ID</li>
+                    <li>Or use the filters to narrow down by Vendor, Paper Type, GSM, or Width</li>
                     <li>Select a reel from the table</li>
                     <li>Optionally choose the machine / production line</li>
                     <li>Click "Send to Production" to confirm</li>
@@ -169,17 +187,22 @@
 {% block extra_js %}
 <script>
 function filterReels() {
-    const vendor = document.getElementById('filterVendor').value;
-    const type = document.getElementById('filterType').value;
-    const gsm = document.getElementById('filterGSM').value;
-    const rows = document.querySelectorAll('#reelTable tbody .reel-row');
-    let visible = 0;
+    var vendor = document.getElementById('filterVendor').value;
+    var type   = document.getElementById('filterType').value;
+    var gsm    = document.getElementById('filterGSM').value;
+    var width  = document.getElementById('filterWidth').value;
+    var search = document.getElementById('searchReel').value.trim().toLowerCase();
+    var rows   = document.querySelectorAll('#reelTable tbody .reel-row');
+    var visible = 0;
 
-    rows.forEach(row => {
-        const matchVendor = !vendor || row.dataset.vendor === vendor;
-        const matchType = !type || row.dataset.type === type;
-        const matchGSM = !gsm || row.dataset.gsm === gsm;
-        const show = matchVendor && matchType && matchGSM;
+    rows.forEach(function(row) {
+        var matchVendor = !vendor || row.dataset.vendor === vendor;
+        var matchType   = !type   || row.dataset.type   === type;
+        var matchGSM    = !gsm    || row.dataset.gsm    === gsm;
+        var matchWidth  = !width  || row.dataset.width  === width;
+        var reelIdCell  = row.querySelector('td:nth-child(2)');
+        var matchSearch = !search || (reelIdCell && reelIdCell.textContent.trim().toLowerCase().includes(search));
+        var show = matchVendor && matchType && matchGSM && matchWidth && matchSearch;
         row.style.display = show ? '' : 'none';
         if (show) visible++;
     });
@@ -188,10 +211,10 @@ function filterReels() {
 }
 
 function confirmSend() {
-    const selected = document.querySelector('input[name="reel_id"]:checked');
+    var selected = document.querySelector('input[name="reel_id"]:checked');
     if (!selected) return false;
-    const reelId = selected.getAttribute('data-id');
-    const weight = selected.getAttribute('data-weight');
+    var reelId = selected.getAttribute('data-id');
+    var weight = selected.getAttribute('data-weight');
     return confirm('Send Reel ' + reelId + ' (' + Math.round(weight / 1000) + ' t) to production?');
 }
 </script>
