@@ -28,5 +28,8 @@ xhtml2pdf==0.2.14
 # Waitress - Production WSGI server (Windows-compatible)
 waitress==3.0.0
 
+# Cheroot - Production WSGI server with native SSL support (used by wsgi.py)
+cheroot==10.0.0
+
 # openpyxl - Excel file support
 openpyxl==3.1.5
