@@ -58,6 +58,10 @@
                             <li><a class="dropdown-item" href="{{ url_for('reels') }}"><i class="bi bi-list-ul"></i>
                                     View All Reels</a></li>
                             {% endif %}
+                            {% if session.role == 'operator' %}
+                            <li><a class="dropdown-item" href="{{ url_for('reels') }}"><i class="bi bi-list-ul"></i>
+                                    View Reels</a></li>
+                            {% endif %}
                             <li><a class="dropdown-item" href="{{ url_for('add_reel') }}"><i
                                         class="bi bi-plus-circle"></i> Add New Reel</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('upload_excel_inventory') }}"><i
@@ -68,6 +72,12 @@
                             </li>
                             <li><a class="dropdown-item" href="{{ url_for('approvals') }}"><i
                                         class="bi bi-check-circle"></i> Pending Approvals</a></li>
+                            {% endif %}
+                            {% if session.role == 'operator' %}
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li><a class="dropdown-item" href="{{ url_for('my_suggestions') }}"><i class="bi bi-lightbulb"></i> My Suggestions</a></li>
                             {% endif %}
                         </ul>
                     </li>
@@ -101,6 +111,21 @@
                                     Vendors</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('grades') }}"><i class="bi bi-star"></i>
                                     GSM/Grades</a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
+
+                    {% if session.role == 'operator' %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="suggestDropdown" role="button"
+                            data-bs-toggle="dropdown">
+                            <i class="bi bi-lightbulb"></i> Suggest Data
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><h6 class="dropdown-header">Submit for Approval</h6></li>
+                            <li><a class="dropdown-item" href="{{ url_for('suggest_master_data', type='vendor') }}"><i class="bi bi-building"></i> New Vendor</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('suggest_master_data', type='material_type') }}"><i class="bi bi-box"></i> New Material Type</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('suggest_master_data', type='grade') }}"><i class="bi bi-star"></i> New GSM/Grade</a></li>
                         </ul>
                     </li>
                     {% endif %}
@@ -140,7 +165,14 @@
                 </ul>
 
                 <!-- User Info and Logout -->
-                <ul class="navbar-nav">
+                <ul class="navbar-nav align-items-center">
+                    <!-- Notification Bell -->
+                    <li class="nav-item me-2">
+                        <a class="nav-link position-relative" href="{{ url_for('notifications_page') }}" title="Notifications">
+                            <i class="bi bi-bell fs-5"></i>
+                            <span id="notif-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem"></span>
+                        </a>
+                    </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button"
                             data-bs-toggle="dropdown">
@@ -151,6 +183,10 @@
                             <li>
                                 <h6 class="dropdown-header">{{ session.full_name }}</h6>
                             </li>
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li><a class="dropdown-item" href="{{ url_for('notifications_page') }}"><i class="bi bi-bell"></i> Notifications</a></li>
                             <li>
                                 <hr class="dropdown-divider">
                             </li>
@@ -230,6 +266,30 @@
     </script>
 
     {% block extra_js %}{% endblock %}
+
+    {% if session.user_id %}
+    <script>
+    (function () {
+        function updateNotifBadge() {
+            fetch('{{ url_for("api_notifications_unread") }}')
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    var badge = document.getElementById('notif-badge');
+                    if (!badge) return;
+                    if (data.count > 0) {
+                        badge.textContent = data.count > 99 ? '99+' : data.count;
+                        badge.style.display = '';
+                    } else {
+                        badge.style.display = 'none';
+                    }
+                })
+                .catch(function () {});
+        }
+        updateNotifBadge();
+        setInterval(updateNotifBadge, 60000);
+    })();
+    </script>
+    {% endif %}
 </body>
 
 </html>

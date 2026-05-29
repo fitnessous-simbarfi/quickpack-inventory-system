@@ -649,6 +649,19 @@ canvas {
     background-color: #e0f2fe;
     color: #075985;
 }
+.reel-status-revision {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+/* Notification bell badge */
+#notif-badge {
+    font-size: 0.6rem;
+    min-width: 18px;
+    height: 18px;
+    line-height: 18px;
+    padding: 0 4px;
+}
 
 /* Collapse toggle button in card header */
 .reel-collapse-btn {

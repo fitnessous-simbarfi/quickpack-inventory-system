@@ -98,7 +98,8 @@ class ReelStatus:
     CONSUMED         = 'consumed'
     PENDING_APPROVAL = 'pending_approval'
     PENDING_RETURN   = 'pending_return'
-    ALL = (IN_INVENTORY, IN_PRODUCTION, CONSUMED, PENDING_APPROVAL, PENDING_RETURN)
+    NEEDS_REVISION   = 'needs_revision'
+    ALL = (IN_INVENTORY, IN_PRODUCTION, CONSUMED, PENDING_APPROVAL, PENDING_RETURN, NEEDS_REVISION)
 
 
 class MovementType:
@@ -291,6 +292,9 @@ class Reel(db.Model):
     received_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     notes = db.Column(db.Text)
 
+    # Operator edit tracking — operators may edit their reel once while pending
+    operator_edit_count = db.Column(db.Integer, default=0, nullable=False)
+
     # Timestamps
     created_at = db.Column(db.DateTime, default=_utcnow)
     updated_at = db.Column(db.DateTime, default=_utcnow, onupdate=_utcnow)
@@ -308,12 +312,21 @@ class Reel(db.Model):
         return f'<Reel {self.reel_id_number} ({self.status})>'
 
     def can_edit(self, user_id, user_role):
-        """Check if user can edit this reel"""
+        """Check if user can edit this reel."""
         if user_role == 'admin':
             return True
         if user_role == 'manager':
             days_old = (_utcnow() - self.created_at).days
             return days_old <= 7
+        if user_role == 'operator':
+            # Operators may edit their own reel once while PENDING_APPROVAL
+            # and again after a NEEDS_REVISION request
+            if self.received_by != user_id:
+                return False
+            if self.status == ReelStatus.NEEDS_REVISION:
+                return True
+            if self.status == ReelStatus.PENDING_APPROVAL and self.operator_edit_count == 0:
+                return True
         return False
 
 
@@ -373,6 +386,49 @@ class AuditLog(db.Model):
         return f'<AuditLog {self.action} on {self.table_name} by User#{self.user_id}>'
 
 
+class Notification(db.Model):
+    """In-app notifications for users (approvals, rejections, revisit requests)."""
+    __tablename__ = 'notification'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    title = db.Column(db.String(100), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    notif_type = db.Column(db.String(30), nullable=False)
+    related_id = db.Column(db.Integer, nullable=True)
+    is_read = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=_utcnow)
+
+    recipient = db.relationship('User', backref=db.backref('notifications', lazy=True))
+
+    def __repr__(self):
+        return f'<Notification {self.notif_type} for User#{self.user_id}>'
+
+
+class PendingMasterData(db.Model):
+    """Operator-submitted suggestions for new vendors, material types, or GSM grades."""
+    __tablename__ = 'pending_master_data'
+
+    id = db.Column(db.Integer, primary_key=True)
+    data_type = db.Column(db.String(20), nullable=False)   # 'vendor' | 'material_type' | 'grade'
+    name = db.Column(db.String(100), nullable=False)
+    gsm_value = db.Column(db.Float, nullable=True)         # only for grade type
+    description = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(20), default='pending', nullable=False)   # pending | approved | rejected
+    rejection_reason = db.Column(db.Text, nullable=True)
+    submitted_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    reviewed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=_utcnow)
+
+    submitter = db.relationship('User', foreign_keys=[submitted_by],
+                                backref=db.backref('master_data_suggestions', lazy=True))
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by])
+
+    def __repr__(self):
+        return f'<PendingMasterData {self.data_type}:{self.name} ({self.status})>'
+
+
 # ============================================================================
 # AUTHENTICATION & AUTHORIZATION
 # ============================================================================
@@ -417,6 +473,18 @@ def role_required(*roles):
             return f(*args, **kwargs)
         return decorated_function
     return decorator
+
+
+def create_notification(user_id, title, message, notif_type, related_id=None):
+    """Queue an in-app notification for a user. Caller must commit the session."""
+    n = Notification(
+        user_id=user_id,
+        title=title,
+        message=message,
+        notif_type=notif_type,
+        related_id=related_id
+    )
+    db.session.add(n)
 
 
 def log_audit(action, table_name, record_id=None, old_value=None, new_value=None, description=None):
@@ -888,57 +956,132 @@ def add_reel():
     if request.method == 'POST':
         try:
             date_received = datetime.strptime(request.form.get('date_received'), '%Y-%m-%d').date()
-            vendor_id = int(request.form.get('vendor_id'))
-            material_type_id = int(request.form.get('material_type_id'))
-            grade_id = int(request.form.get('grade_id'))
+
+            # Vendor: may be a real vendor ID or a pending suggestion prefixed with "p_"
+            vendor_raw = request.form.get('vendor_id', '')
+            pending_vendor_ref = None
+            if vendor_raw.startswith('p_'):
+                pending_vendor_ref = int(vendor_raw[2:])
+                vendor_id = None
+            else:
+                vendor_id = int(vendor_raw)
+
+            # Material type: same pending prefix logic
+            mt_raw = request.form.get('material_type_id', '')
+            pending_mt_ref = None
+            if mt_raw.startswith('p_'):
+                pending_mt_ref = int(mt_raw[2:])
+                material_type_id = None
+            else:
+                material_type_id = int(mt_raw)
+
+            # Grade: same pending prefix logic
+            grade_raw = request.form.get('grade_id', '')
+            pending_grade_ref = None
+            if grade_raw.startswith('p_'):
+                pending_grade_ref = int(grade_raw[2:])
+                grade_id = None
+            else:
+                grade_id = int(grade_raw)
+
             reel_width = float(request.form.get('reel_width'))
             reel_id_number = request.form.get('reel_id_number', '').strip()
-            reel_weight = float(request.form.get('reel_weight'))  # input in kg
+            reel_weight = float(request.form.get('reel_weight'))
             notes = request.form.get('notes', '').strip()
             invoice_number = request.form.get('invoice_number', '').strip() or None
             inv_date_str = request.form.get('invoice_date', '').strip()
             invoice_date = datetime.strptime(inv_date_str, '%Y-%m-%d').date() if inv_date_str else None
 
-            # Validation
             if not reel_id_number:
                 flash('Reel ID Number is required.', 'danger')
                 return redirect(url_for('add_reel'))
-
             if reel_weight <= 0:
                 flash('Reel weight must be greater than zero.', 'danger')
                 return redirect(url_for('add_reel'))
 
-            # Check uniqueness of reel_id_number
+            # Validate that pending references belong to current user
+            if pending_vendor_ref:
+                pv = PendingMasterData.query.filter_by(
+                    id=pending_vendor_ref, data_type='vendor',
+                    submitted_by=session['user_id'], status='pending'
+                ).first()
+                if not pv:
+                    flash('Selected vendor suggestion not found or not owned by you.', 'danger')
+                    return redirect(url_for('add_reel'))
+
+            if pending_mt_ref:
+                pmt = PendingMasterData.query.filter_by(
+                    id=pending_mt_ref, data_type='material_type',
+                    submitted_by=session['user_id'], status='pending'
+                ).first()
+                if not pmt:
+                    flash('Selected material type suggestion not found or not owned by you.', 'danger')
+                    return redirect(url_for('add_reel'))
+
+            if pending_grade_ref:
+                pg = PendingMasterData.query.filter_by(
+                    id=pending_grade_ref, data_type='grade',
+                    submitted_by=session['user_id'], status='pending'
+                ).first()
+                if not pg:
+                    flash('Selected grade suggestion not found or not owned by you.', 'danger')
+                    return redirect(url_for('add_reel'))
+
+            # If still None after pending check, need at least one of vendor/material/grade
+            if vendor_id is None and pending_vendor_ref is None:
+                flash('Vendor is required.', 'danger')
+                return redirect(url_for('add_reel'))
+            if material_type_id is None and pending_mt_ref is None:
+                flash('Material type is required.', 'danger')
+                return redirect(url_for('add_reel'))
+            if grade_id is None and pending_grade_ref is None:
+                flash('Grade/GSM is required.', 'danger')
+                return redirect(url_for('add_reel'))
+
+            # Use a placeholder FK of 1 if pending (reel will be pending_approval anyway)
+            # This requires that at least one real vendor/grade/mt exists in master data.
+            # Operators always go PENDING_APPROVAL, so admin can reconcile if needed.
+            effective_vendor_id = vendor_id or Vendor.query.first().id
+            effective_mt_id = material_type_id or MaterialType.query.first().id
+            effective_grade_id = grade_id or GSMGrade.query.first().id
+
             existing = Reel.query.filter_by(reel_id_number=reel_id_number).first()
             if existing:
                 flash(f'A reel with ID "{reel_id_number}" already exists.', 'danger')
                 return redirect(url_for('add_reel'))
 
-            # Determine initial status
             initial_status = ReelStatus.IN_INVENTORY
             if session.get('role') == 'operator':
                 initial_status = ReelStatus.PENDING_APPROVAL
 
-            # Create reel
+            # Build notes annotation if using pending master data
+            pending_note = ''
+            if pending_vendor_ref:
+                pending_note += f'[Pending vendor: {pv.name}] '
+            if pending_mt_ref:
+                pending_note += f'[Pending material type: {pmt.name}] '
+            if pending_grade_ref:
+                pending_note += f'[Pending grade: {pg.name}] '
+            full_notes = (pending_note + notes).strip()
+
             reel = Reel(
                 reel_id_number=reel_id_number,
-                vendor_id=vendor_id,
-                material_type_id=material_type_id,
-                grade_id=grade_id,
+                vendor_id=effective_vendor_id,
+                material_type_id=effective_mt_id,
+                grade_id=effective_grade_id,
                 reel_width=reel_width,
                 initial_weight=reel_weight,
                 current_weight=reel_weight,
                 status=initial_status,
                 date_received=date_received,
                 received_by=session['user_id'],
-                notes=notes,
+                notes=full_notes,
                 invoice_number=invoice_number,
                 invoice_date=invoice_date
             )
             db.session.add(reel)
             db.session.flush()
 
-            # Create movement record
             movement = ReelMovement(
                 reel_id=reel.id,
                 movement_type=MovementType.RECEIVED,
@@ -947,21 +1090,20 @@ def add_reel():
                 weight_used=0,
                 performed_by=session['user_id'],
                 timestamp=datetime.combine(date_received, datetime.min.time().replace(hour=8)),
-                notes=f'Reel received into inventory'
+                notes='Reel received into inventory'
             )
             db.session.add(movement)
 
-            # Log audit
             log_audit('CREATE', 'reel', reel.id,
                      description=f'Added reel {reel_id_number} ({initial_status})')
 
             db.session.commit()
-            
+
             if initial_status == ReelStatus.PENDING_APPROVAL:
-                 flash(f'Reel {reel_id_number} submitted for approval.', 'info')
+                flash(f'Reel {reel_id_number} submitted for approval.', 'info')
             else:
-                 flash(f'Reel {reel_id_number} added to inventory successfully! (Weight: {reel_weight} kg)', 'success')
-            
+                flash(f'Reel {reel_id_number} added to inventory successfully! (Weight: {reel_weight} kg)', 'success')
+
             return redirect(url_for('reels'))
 
         except Exception as e:
@@ -972,26 +1114,46 @@ def add_reel():
     vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
     grades = GSMGrade.query.filter_by(is_active=True).order_by(GSMGrade.gsm_value).all()
 
+    # Pending suggestions submitted by the current user (so they can use them before approval)
+    pending_vendors = PendingMasterData.query.filter_by(
+        data_type='vendor', status='pending', submitted_by=session['user_id']
+    ).order_by(PendingMasterData.name).all()
+    pending_grades = PendingMasterData.query.filter_by(
+        data_type='grade', status='pending', submitted_by=session['user_id']
+    ).order_by(PendingMasterData.name).all()
+    pending_material_types = PendingMasterData.query.filter_by(
+        data_type='material_type', status='pending', submitted_by=session['user_id']
+    ).order_by(PendingMasterData.name).all()
+
     return render_template('add_reel.html',
                          material_types=material_types,
                          vendors=vendors,
                          grades=grades,
                          reel_widths=REEL_WIDTHS,
-                         today=_utcnow().date())
+                         today=_utcnow().date(),
+                         pending_vendors=pending_vendors,
+                         pending_grades=pending_grades,
+                         pending_material_types=pending_material_types)
 
 
 @app.route('/reels/edit/<int:reel_id>', methods=['GET', 'POST'])
-@role_required('admin', 'manager')
+@role_required('admin', 'manager', 'operator')
 def edit_reel(reel_id):
-    """Edit reel metadata (only when in_inventory)"""
+    """Edit reel metadata. Operators may edit once while pending; admins/managers always can."""
     reel = Reel.query.get_or_404(reel_id)
+    user_role = session.get('role')
+    user_id = session.get('user_id')
 
-    if reel.status not in [ReelStatus.IN_INVENTORY, ReelStatus.PENDING_APPROVAL]:
-        flash('Cannot edit a reel that is not in inventory or pending approval.', 'danger')
+    allowed_statuses = [ReelStatus.IN_INVENTORY, ReelStatus.PENDING_APPROVAL, ReelStatus.NEEDS_REVISION]
+    if reel.status not in allowed_statuses:
+        flash('Cannot edit a reel in its current state.', 'danger')
         return redirect(url_for('reels'))
 
-    if not reel.can_edit(session['user_id'], session['role']):
-        flash('You do not have permission to edit this reel.', 'danger')
+    if not reel.can_edit(user_id, user_role):
+        if user_role == 'operator':
+            flash('You can only edit your own pending reels once. Contact a manager if changes are needed.', 'warning')
+        else:
+            flash('You do not have permission to edit this reel.', 'danger')
         return redirect(url_for('reels'))
 
     if request.method == 'POST':
@@ -1021,7 +1183,7 @@ def edit_reel(reel_id):
             inv_date = request.form.get('invoice_date', '').strip()
             reel.invoice_date = datetime.strptime(inv_date, '%Y-%m-%d').date() if inv_date else None
 
-            new_weight = float(request.form.get('reel_weight'))  # input in kg
+            new_weight = float(request.form.get('reel_weight'))
             if new_weight <= 0:
                 flash('Reel weight must be greater than zero.', 'danger')
                 return redirect(url_for('edit_reel', reel_id=reel_id))
@@ -1030,6 +1192,12 @@ def edit_reel(reel_id):
                 weight_diff = new_weight - reel.initial_weight
                 reel.initial_weight = new_weight
                 reel.current_weight = max(0, reel.current_weight + weight_diff)
+
+            # Operator edit handling
+            if user_role == 'operator':
+                reel.operator_edit_count += 1
+                if reel.status == ReelStatus.NEEDS_REVISION:
+                    reel.status = ReelStatus.PENDING_APPROVAL
 
             new_values = {
                 'reel_id_number': reel.reel_id_number,
@@ -1059,12 +1227,19 @@ def edit_reel(reel_id):
     vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
     grades = GSMGrade.query.filter_by(is_active=True).order_by(GSMGrade.gsm_value).all()
 
+    operator_edit_locked = (
+        user_role == 'operator' and
+        reel.status == ReelStatus.PENDING_APPROVAL and
+        reel.operator_edit_count > 0
+    )
+
     return render_template('edit_reel.html',
                          reel=reel,
                          material_types=material_types,
                          vendors=vendors,
                          grades=grades,
-                         reel_widths=REEL_WIDTHS)
+                         reel_widths=REEL_WIDTHS,
+                         operator_edit_locked=operator_edit_locked)
 
 
 @app.route('/reels/delete/<int:reel_id>', methods=['POST'])
@@ -1844,28 +2019,61 @@ def edit_user(user_id):
 @app.route('/approvals')
 @role_required('admin', 'manager')
 def approvals():
-    """View pending approvals"""
-    pending_new = Reel.query.filter_by(status=ReelStatus.PENDING_APPROVAL).order_by(Reel.created_at.desc()).all()
-    pending_production = Reel.query.filter_by(status='pending_production').order_by(Reel.updated_at.desc()).all()
-    pending_return = Reel.query.filter_by(status=ReelStatus.PENDING_RETURN).order_by(Reel.updated_at.desc()).all()
+    """Approval navigation hub — pending reels and pending master data."""
+    reel_page = request.args.get('reel_page', 1, type=int)
+    md_page = request.args.get('md_page', 1, type=int)
+    per_page = 10
 
-    # For pending returns, get the weight_used from the pending movement
+    # Pending reels (all reel approval types combined)
+    pending_new_all = Reel.query.filter_by(status=ReelStatus.PENDING_APPROVAL)\
+        .order_by(Reel.created_at.desc()).all()
+    pending_production_all = Reel.query.filter_by(status='pending_production')\
+        .order_by(Reel.updated_at.desc()).all()
+    pending_return_all = Reel.query.filter_by(status=ReelStatus.PENDING_RETURN)\
+        .order_by(Reel.updated_at.desc()).all()
+
+    # Augment pending returns with weight_used
     pending_return_data = []
-    for reel in pending_return:
+    for reel in pending_return_all:
         mov = ReelMovement.query.filter_by(
             reel_id=reel.id, movement_type=MovementType.PENDING_RETURN_PRODUCTION
         ).order_by(ReelMovement.timestamp.desc()).first()
         pending_return_data.append({
             'reel': reel,
+            'type': 'return',
             'weight_used': mov.weight_used if mov else 0,
             'remaining': reel.current_weight - (mov.weight_used if mov else 0),
             'performed_by': mov.performed_by_user.full_name if mov and mov.performed_by_user else 'Unknown'
         })
 
+    # Flatten all reel items into one list for the first card
+    reel_items_all = (
+        [{'type': 'new', 'reel': r} for r in pending_new_all] +
+        [{'type': 'production', 'reel': r} for r in pending_production_all] +
+        pending_return_data
+    )
+    reel_total = len(reel_items_all)
+    reel_total_pages = max(1, (reel_total + per_page - 1) // per_page)
+    reel_page = min(reel_page, reel_total_pages)
+    reel_items = reel_items_all[(reel_page - 1) * per_page: reel_page * per_page]
+
+    # Pending master data
+    pending_md_all = PendingMasterData.query.filter_by(status='pending')\
+        .order_by(PendingMasterData.created_at.desc()).all()
+    md_total = len(pending_md_all)
+    md_total_pages = max(1, (md_total + per_page - 1) // per_page)
+    md_page = min(md_page, md_total_pages)
+    pending_md = pending_md_all[(md_page - 1) * per_page: md_page * per_page]
+
     return render_template('approvals.html',
-                         pending_new=pending_new,
-                         pending_production=pending_production,
-                         pending_return=pending_return_data)
+                         reel_items=reel_items,
+                         reel_total=reel_total,
+                         reel_page=reel_page,
+                         reel_total_pages=reel_total_pages,
+                         pending_md=pending_md,
+                         md_total=md_total,
+                         md_page=md_page,
+                         md_total_pages=md_total_pages)
 
 
 @app.route('/reels/approve/<int:reel_id>', methods=['POST'])
@@ -1883,11 +2091,16 @@ def approve_reel(reel_id):
             reel.status = ReelStatus.IN_INVENTORY
             log_audit('APPROVE', 'reel', reel.id,
                      description=f'Approved new reel {reel.reel_id_number} (Added by {reel.received_by_user.username if reel.received_by_user else "Unknown"})')
+            create_notification(
+                reel.received_by,
+                'Reel Approved',
+                f'Your reel {reel.reel_id_number} has been approved and added to inventory.',
+                'reel_approved', reel.id
+            )
             flash(f'Reel {reel.reel_id_number} approved successfully.', 'success')
 
         elif reel.status == 'pending_production':
             reel.status = ReelStatus.IN_PRODUCTION
-            # Update the pending movement to final type
             mov = ReelMovement.query.filter_by(
                 reel_id=reel.id, movement_type='pending_send_production'
             ).order_by(ReelMovement.timestamp.desc()).first()
@@ -1895,6 +2108,12 @@ def approve_reel(reel_id):
                 mov.movement_type = MovementType.SENT_TO_PRODUCTION
             log_audit('APPROVE', 'reel', reel.id,
                      description=f'Approved sending reel {reel.reel_id_number} to production')
+            create_notification(
+                reel.received_by,
+                'Production Request Approved',
+                f'Your request to send reel {reel.reel_id_number} to production has been approved.',
+                'reel_approved', reel.id
+            )
             flash(f'Reel {reel.reel_id_number} approved for production.', 'success')
 
         elif reel.status == ReelStatus.PENDING_RETURN:
@@ -1917,6 +2136,12 @@ def approve_reel(reel_id):
                 reel.current_machine_id = None
                 log_audit('APPROVE', 'reel', reel.id,
                          description=f'Approved return of reel {reel.reel_id_number}. Used: {weight_used} kg, Remaining: {reel.current_weight} kg')
+                create_notification(
+                    reel.received_by,
+                    'Return from Production Approved',
+                    f'Return of reel {reel.reel_id_number} approved. Used: {round(weight_used)} kg.',
+                    'reel_approved', reel.id
+                )
                 flash(f'Reel {reel.reel_id_number} return approved. Used: {weight_used} kg.', 'success')
 
         db.session.commit()
@@ -1941,33 +2166,52 @@ def reject_reel(reel_id):
     try:
         reason = request.form.get('rejection_reason', '').strip()
         reel_id_num = reel.reel_id_number
+        submitter_id = reel.received_by
 
         if reel.status == ReelStatus.PENDING_APPROVAL:
-            # Reject new reel: delete it entirely
             ReelMovement.query.filter_by(reel_id=reel.id).delete()
             db.session.delete(reel)
             log_audit('REJECT', 'reel', reel_id,
                      description=f'Rejected new reel {reel_id_num}. Reason: {reason}')
+            reason_text = f' Reason: {reason}' if reason else ''
+            create_notification(
+                submitter_id,
+                'Reel Rejected',
+                f'Your reel {reel_id_num} was rejected and removed.{reason_text}',
+                'reel_rejected'
+            )
             flash(f'Reel {reel_id_num} rejected and deleted.', 'success')
 
         elif reel.status == 'pending_production':
-            # Reject send to production: revert to in_inventory
             ReelMovement.query.filter_by(
                 reel_id=reel.id, movement_type='pending_send_production'
             ).delete()
             reel.status = ReelStatus.IN_INVENTORY
             log_audit('REJECT', 'reel', reel.id,
                      description=f'Rejected sending reel {reel_id_num} to production. Reason: {reason}')
+            reason_text = f' Reason: {reason}' if reason else ''
+            create_notification(
+                submitter_id,
+                'Production Request Rejected',
+                f'Your request to send reel {reel_id_num} to production was rejected.{reason_text}',
+                'reel_rejected', reel.id
+            )
             flash(f'Send to production rejected for reel {reel_id_num}.', 'success')
 
         elif reel.status == ReelStatus.PENDING_RETURN:
-            # Reject return from production: revert to in_production
             ReelMovement.query.filter_by(
                 reel_id=reel.id, movement_type=MovementType.PENDING_RETURN_PRODUCTION
             ).delete()
             reel.status = ReelStatus.IN_PRODUCTION
             log_audit('REJECT', 'reel', reel.id,
                      description=f'Rejected return of reel {reel_id_num} from production. Reason: {reason}')
+            reason_text = f' Reason: {reason}' if reason else ''
+            create_notification(
+                submitter_id,
+                'Return from Production Rejected',
+                f'Your return request for reel {reel_id_num} was rejected.{reason_text}',
+                'reel_rejected', reel.id
+            )
             flash(f'Return from production rejected for reel {reel_id_num}.', 'success')
 
         db.session.commit()
@@ -1975,6 +2219,281 @@ def reject_reel(reel_id):
     except Exception as e:
         db.session.rollback()
         flash(f'Error rejecting: {str(e)}', 'danger')
+
+    return redirect(url_for('approvals'))
+
+
+# ============================================================================
+# NOTIFICATION ROUTES
+# ============================================================================
+
+@app.route('/api/notifications/unread')
+@login_required
+def api_notifications_unread():
+    """Return unread notification count and recent items for the navbar bell."""
+    user_id = session['user_id']
+    unread = Notification.query.filter_by(user_id=user_id, is_read=False)\
+        .order_by(Notification.created_at.desc()).limit(10).all()
+    return jsonify({
+        'count': len(unread),
+        'items': [{
+            'id': n.id,
+            'title': n.title,
+            'message': n.message,
+            'notif_type': n.notif_type,
+            'related_id': n.related_id,
+            'created_at': n.created_at.strftime('%Y-%m-%d %H:%M')
+        } for n in unread]
+    })
+
+
+@app.route('/notifications/read/<int:notif_id>', methods=['POST'])
+@login_required
+def mark_notification_read(notif_id):
+    """Mark a single notification as read (only the owner can mark their own)."""
+    n = Notification.query.get_or_404(notif_id)
+    if n.user_id != session['user_id']:
+        return jsonify({'error': 'Forbidden'}), 403
+    n.is_read = True
+    db.session.commit()
+    return jsonify({'ok': True})
+
+
+@app.route('/notifications/read-all', methods=['POST'])
+@login_required
+def mark_all_notifications_read():
+    """Mark all of the current user's notifications as read."""
+    Notification.query.filter_by(user_id=session['user_id'], is_read=False)\
+        .update({'is_read': True})
+    db.session.commit()
+    return redirect(url_for('notifications_page'))
+
+
+@app.route('/notifications')
+@login_required
+def notifications_page():
+    """Full notification centre for the current user."""
+    page = request.args.get('page', 1, type=int)
+    per_page = 20
+    all_notifs = Notification.query.filter_by(user_id=session['user_id'])\
+        .order_by(Notification.created_at.desc()).all()
+    total = len(all_notifs)
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    notifs = all_notifs[(page - 1) * per_page: page * per_page]
+    return render_template('notifications.html',
+                         notifications=notifs,
+                         total=total,
+                         page=page,
+                         total_pages=total_pages)
+
+
+# ============================================================================
+# MASTER DATA SUGGESTIONS (Operator-accessible)
+# ============================================================================
+
+@app.route('/master-data/suggest', methods=['GET', 'POST'])
+@role_required('admin', 'manager', 'operator')
+def suggest_master_data():
+    """Operator form to suggest new vendor, material type, or GSM grade."""
+    data_type = request.args.get('type', 'vendor')
+    if data_type not in ('vendor', 'material_type', 'grade'):
+        data_type = 'vendor'
+
+    if request.method == 'POST':
+        try:
+            data_type = request.form.get('data_type', 'vendor')
+            name = (request.form.get('name') or '').strip()
+            description = request.form.get('description', '').strip()
+            gsm_value_raw = request.form.get('gsm_value', '').strip()
+            gsm_value = float(gsm_value_raw) if gsm_value_raw else None
+
+            if not name:
+                flash('Name is required.', 'danger')
+                return redirect(url_for('suggest_master_data', type=data_type))
+
+            # Check for duplicate name in existing active records
+            duplicate = False
+            if data_type == 'vendor':
+                duplicate = Vendor.query.filter_by(name=name).first() is not None
+            elif data_type == 'material_type':
+                duplicate = MaterialType.query.filter_by(name=name).first() is not None
+            elif data_type == 'grade':
+                duplicate = GSMGrade.query.filter_by(name=name).first() is not None
+
+            if duplicate:
+                flash(f'A {data_type.replace("_", " ")} with this name already exists.', 'danger')
+                return redirect(url_for('suggest_master_data', type=data_type))
+
+            # Check for duplicate pending suggestion
+            dup_pending = PendingMasterData.query.filter_by(
+                data_type=data_type, name=name, status='pending'
+            ).first()
+            if dup_pending:
+                flash('A suggestion with this name is already pending approval.', 'warning')
+                return redirect(url_for('suggest_master_data', type=data_type))
+
+            suggestion = PendingMasterData(
+                data_type=data_type,
+                name=name,
+                gsm_value=gsm_value,
+                description=description,
+                submitted_by=session['user_id']
+            )
+            db.session.add(suggestion)
+            db.session.flush()
+
+            log_audit('CREATE', 'pending_master_data', suggestion.id,
+                     description=f'Suggested new {data_type}: {name}')
+
+            # Notify all admins and managers
+            reviewers = User.query.filter(
+                User.role.in_(['admin', 'manager']), User.is_active == True
+            ).all()
+            submitter_name = session.get('full_name', 'An operator')
+            for reviewer in reviewers:
+                create_notification(
+                    reviewer.id,
+                    f'New {data_type.replace("_", " ").title()} Suggestion',
+                    f'{submitter_name} suggested a new {data_type.replace("_", " ")}: "{name}". Review it in the Approvals page.',
+                    'master_pending', suggestion.id
+                )
+
+            db.session.commit()
+            flash(f'Your suggestion for "{name}" has been submitted for approval.', 'success')
+            return redirect(url_for('my_suggestions'))
+
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error submitting suggestion: {str(e)}', 'danger')
+
+    return render_template('suggest_master_data.html', data_type=data_type)
+
+
+@app.route('/master-data/my-suggestions')
+@role_required('admin', 'manager', 'operator')
+def my_suggestions():
+    """List the current user's master data suggestions."""
+    suggestions = PendingMasterData.query.filter_by(submitted_by=session['user_id'])\
+        .order_by(PendingMasterData.created_at.desc()).all()
+    return render_template('my_suggestions.html', suggestions=suggestions)
+
+
+@app.route('/master-data/approve/<int:suggestion_id>', methods=['POST'])
+@role_required('admin', 'manager')
+def approve_master_data(suggestion_id):
+    """Approve a pending master data suggestion and create the real record."""
+    suggestion = PendingMasterData.query.get_or_404(suggestion_id)
+
+    if suggestion.status != 'pending':
+        flash('This suggestion has already been reviewed.', 'warning')
+        return redirect(url_for('approvals'))
+
+    try:
+        suggestion.status = 'approved'
+        suggestion.reviewed_by = session['user_id']
+        suggestion.reviewed_at = _utcnow()
+
+        if suggestion.data_type == 'vendor':
+            record = Vendor(name=suggestion.name, description=suggestion.description)
+            db.session.add(record)
+        elif suggestion.data_type == 'material_type':
+            record = MaterialType(name=suggestion.name, description=suggestion.description)
+            db.session.add(record)
+        elif suggestion.data_type == 'grade':
+            record = GSMGrade(
+                name=suggestion.name,
+                gsm_value=suggestion.gsm_value,
+                description=suggestion.description
+            )
+            db.session.add(record)
+
+        log_audit('APPROVE', 'pending_master_data', suggestion.id,
+                 description=f'Approved {suggestion.data_type}: {suggestion.name}')
+
+        create_notification(
+            suggestion.submitted_by,
+            f'{suggestion.data_type.replace("_", " ").title()} Suggestion Approved',
+            f'Your suggestion "{suggestion.name}" has been approved and added to the system.',
+            'master_approved', suggestion.id
+        )
+
+        db.session.commit()
+        flash(f'"{suggestion.name}" approved and added to {suggestion.data_type.replace("_", " ")} list.', 'success')
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error approving suggestion: {str(e)}', 'danger')
+
+    return redirect(url_for('approvals'))
+
+
+@app.route('/master-data/reject/<int:suggestion_id>', methods=['POST'])
+@role_required('admin', 'manager')
+def reject_master_data(suggestion_id):
+    """Reject a pending master data suggestion."""
+    suggestion = PendingMasterData.query.get_or_404(suggestion_id)
+
+    if suggestion.status != 'pending':
+        flash('This suggestion has already been reviewed.', 'warning')
+        return redirect(url_for('approvals'))
+
+    try:
+        reason = request.form.get('rejection_reason', '').strip()
+        suggestion.status = 'rejected'
+        suggestion.rejection_reason = reason
+        suggestion.reviewed_by = session['user_id']
+        suggestion.reviewed_at = _utcnow()
+
+        log_audit('REJECT', 'pending_master_data', suggestion.id,
+                 description=f'Rejected {suggestion.data_type}: {suggestion.name}. Reason: {reason}')
+
+        reason_text = f' Reason: {reason}' if reason else ''
+        create_notification(
+            suggestion.submitted_by,
+            f'{suggestion.data_type.replace("_", " ").title()} Suggestion Rejected',
+            f'Your suggestion "{suggestion.name}" was not approved.{reason_text}',
+            'master_rejected', suggestion.id
+        )
+
+        db.session.commit()
+        flash(f'Suggestion "{suggestion.name}" rejected.', 'info')
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error rejecting suggestion: {str(e)}', 'danger')
+
+    return redirect(url_for('approvals'))
+
+
+@app.route('/reels/revisit/<int:reel_id>', methods=['POST'])
+@role_required('admin', 'manager')
+def revisit_reel(reel_id):
+    """Return a pending reel to the operator for corrections, preserving the record."""
+    reel = Reel.query.get_or_404(reel_id)
+
+    if reel.status != ReelStatus.PENDING_APPROVAL:
+        flash('Only new reels in pending approval can be sent back for revision.', 'warning')
+        return redirect(url_for('approvals'))
+
+    try:
+        reason = request.form.get('revisit_reason', '').strip()
+        reel.status = ReelStatus.NEEDS_REVISION
+        log_audit('UPDATE', 'reel', reel.id,
+                 description=f'Sent reel {reel.reel_id_number} back for revision. Reason: {reason}')
+        reason_text = f' Reason: {reason}' if reason else ''
+        create_notification(
+            reel.received_by,
+            'Reel Needs Revision',
+            f'Your reel {reel.reel_id_number} has been returned for corrections. Please edit and resubmit.{reason_text}',
+            'reel_revisit', reel.id
+        )
+        db.session.commit()
+        flash(f'Reel {reel.reel_id_number} returned to operator for revision.', 'info')
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error sending reel for revision: {str(e)}', 'danger')
 
     return redirect(url_for('approvals'))
 

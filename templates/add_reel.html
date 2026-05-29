@@ -36,7 +36,19 @@
                                 {% for v in vendors %}
                                 <option value="{{ v.id }}">{{ v.name }}</option>
                                 {% endfor %}
+                                {% if pending_vendors %}
+                                <optgroup label="⏳ My Pending Suggestions">
+                                    {% for pv in pending_vendors %}
+                                    <option value="p_{{ pv.id }}">{{ pv.name }} (pending approval)</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endif %}
                             </select>
+                            {% if session.role == 'operator' %}
+                            <a href="{{ url_for('suggest_master_data', type='vendor') }}" class="form-text text-primary text-decoration-none">
+                                <i class="bi bi-plus-circle"></i> Suggest a new vendor
+                            </a>
+                            {% endif %}
                         </div>
                     </div>
 
@@ -50,7 +62,19 @@
                                 {% for mt in material_types %}
                                 <option value="{{ mt.id }}">{{ mt.name }}</option>
                                 {% endfor %}
+                                {% if pending_material_types %}
+                                <optgroup label="⏳ My Pending Suggestions">
+                                    {% for pmt in pending_material_types %}
+                                    <option value="p_{{ pmt.id }}">{{ pmt.name }} (pending approval)</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endif %}
                             </select>
+                            {% if session.role == 'operator' %}
+                            <a href="{{ url_for('suggest_master_data', type='material_type') }}" class="form-text text-primary text-decoration-none">
+                                <i class="bi bi-plus-circle"></i> Suggest a new type
+                            </a>
+                            {% endif %}
                         </div>
                         <div class="col-md-4">
                             <label for="grade_id" class="form-label">
@@ -61,7 +85,19 @@
                                 {% for g in grades %}
                                 <option value="{{ g.id }}">{{ g.gsm_value|int }} GSM</option>
                                 {% endfor %}
+                                {% if pending_grades %}
+                                <optgroup label="⏳ My Pending Suggestions">
+                                    {% for pg in pending_grades %}
+                                    <option value="p_{{ pg.id }}">{{ pg.name }} (pending approval)</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endif %}
                             </select>
+                            {% if session.role == 'operator' %}
+                            <a href="{{ url_for('suggest_master_data', type='grade') }}" class="form-text text-primary text-decoration-none">
+                                <i class="bi bi-plus-circle"></i> Suggest a new GSM
+                            </a>
+                            {% endif %}
                         </div>
                         <div class="col-md-4">
                             <label for="reel_width" class="form-label">
