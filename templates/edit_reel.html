@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 
 {% block title %}Edit Reel - Quickpack Inventory{% endblock %}
 
@@ -147,15 +148,7 @@
             <div class="card-body">
                 <ul class="list-unstyled small">
                     <li><strong>Reel ID:</strong> {{ reel.reel_id_number }}</li>
-                    <li><strong>Status:</strong>
-                        {% if reel.status == 'needs_revision' %}
-                        <span class="badge reel-status-revision">Needs Revision</span>
-                        {% elif reel.status == 'pending_approval' %}
-                        <span class="badge reel-status-pending">Pending Approval</span>
-                        {% else %}
-                        <span class="badge reel-status-inventory">In Inventory</span>
-                        {% endif %}
-                    </li>
+                    <li><strong>Status:</strong> {{ ui.status_badge(reel.status) }}</li>
                     {% if reel.operator_edit_count > 0 %}
                     <li class="mt-1"><small class="text-muted"><i class="bi bi-pencil"></i> Edited {{ reel.operator_edit_count }} time(s)</small></li>
                     {% endif %}

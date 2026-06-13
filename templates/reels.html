@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 
 {% block title %}Reels - Quickpack Inventory{% endblock %}
 
@@ -170,6 +171,15 @@
                             </select>
                         </div>
                         <div class="col-md-2">
+                            <label for="reel_width" class="form-label">Reel Size</label>
+                            <select class="form-select" id="reel_width" name="reel_width">
+                                <option value="">All Sizes</option>
+                                {% for w in reel_widths %}
+                                <option value="{{ w }}" {% if request.args.get('reel_width') == w|string %}selected{% endif %}>{{ w }} mm</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
                             <label for="invoice_number" class="form-label">Invoice Number</label>
                             <input type="text" class="form-control" id="invoice_number" name="invoice_number"
                                    value="{{ request.args.get('invoice_number', '') }}" placeholder="Search invoice...">
@@ -226,6 +236,7 @@
                                 'vendor_id':        request.args.get('vendor_id', ''),
                                 'material_type_id': request.args.get('material_type_id', ''),
                                 'grade_id':         request.args.get('grade_id', ''),
+                                'reel_width':       request.args.get('reel_width', ''),
                                 'date_from':        request.args.get('date_from', ''),
                                 'date_to':          request.args.get('date_to', ''),
                                 'invoice_number':   request.args.get('invoice_number', '')
@@ -309,25 +320,7 @@
                                     <td class="text-muted-col">{{ reel.reel_width|int }} mm</td>
                                     <td class="text-end text-muted-col">{{ reel.initial_weight|to_tons }}</td>
                                     <td class="text-end fw-semibold">{{ reel.current_weight|to_tons }}</td>
-                                    <td>
-                                        {% if reel.status == 'in_inventory' %}
-                                        <span class="badge reel-status-inventory">In Inventory</span>
-                                        {% elif reel.status == 'in_production' %}
-                                        <span class="badge reel-status-production">In Production</span>
-                                        {% elif reel.status == 'consumed' %}
-                                        <span class="badge reel-status-consumed">Consumed</span>
-                                        {% elif reel.status == 'pending_approval' %}
-                                        <span class="badge reel-status-pending">Pending Approval</span>
-                                        {% elif reel.status == 'pending_production' %}
-                                        <span class="badge reel-status-pending">Pending Production</span>
-                                        {% elif reel.status == 'pending_return' %}
-                                        <span class="badge reel-status-pending">Pending Return</span>
-                                        {% elif reel.status == 'needs_revision' %}
-                                        <span class="badge reel-status-revision">Needs Revision</span>
-                                        {% elif reel.status == 'rejected' %}
-                                        <span class="badge reel-status-rejected">Rejected</span>
-                                        {% endif %}
-                                    </td>
+                                    <td>{{ ui.status_badge(reel.status) }}</td>
                                     <td class="text-muted-col">{{ reel.invoice_number or '—' }}</td>
                                     <td class="text-muted-col">{{ reel.date_received.strftime('%d %b %Y') }}</td>
                                     {% if current_status == 'consumed' %}

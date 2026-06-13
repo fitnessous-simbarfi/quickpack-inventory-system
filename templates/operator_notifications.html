@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications - Quickpack Inventory{% endblock %}
+
+{% block content %}
+<div class="row mb-3 align-items-center">
+    <div class="col">
+        <h2 class="mb-0"><i class="bi bi-bell"></i> Notifications</h2>
+        <p class="text-muted mb-0">Track your submissions and production requests</p>
+    </div>
+</div>
+
+<!-- Tabs -->
+<ul class="nav nav-tabs mb-3" id="notifTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="approvals-tab" data-bs-toggle="tab" data-bs-target="#approvalsPane"
+                type="button" role="tab">
+            <i class="bi bi-hourglass-split"></i> Approvals
+            {% set approval_count = pending_reels|length + pending_master|length %}
+            {% if approval_count > 0 %}
+            <span class="badge bg-warning text-dark ms-1">{{ approval_count }}</span>
+            {% endif %}
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="production-tab" data-bs-toggle="tab" data-bs-target="#productionPane"
+                type="button" role="tab">
+            <i class="bi bi-gear-wide-connected"></i> Production
+            {% set prod_count = pending_production|length + in_production|length %}
+            {% if prod_count > 0 %}
+            <span class="badge bg-info text-dark ms-1">{{ prod_count }}</span>
+            {% endif %}
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="notifTabContent">
+
+<!-- ═══════════════════════════════════════════════ APPROVALS TAB -->
+<div class="tab-pane fade show active" id="approvalsPane" role="tabpanel">
+
+    <!-- Pending Reels -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-warning text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-vinyl"></i>
+            <strong>Reels Awaiting Approval</strong>
+            <span class="badge bg-dark ms-1">{{ pending_reels|length }}</span>
+        </div>
+        {% if pending_reels %}
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Reel ID</th>
+                            <th>Vendor</th>
+                            <th>Material</th>
+                            <th>GSM</th>
+                            <th>Width</th>
+                            <th>Invoice</th>
+                            <th class="text-end">Weight (kg)</th>
+                            <th>Status</th>
+                            <th>Submitted</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reel in pending_reels %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
+                                   class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
+                            </td>
+                            <td>{{ reel.vendor.name }}</td>
+                            <td>{{ reel.material_type.name }}</td>
+                            <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                            <td>{{ reel.reel_width|int }} mm</td>
+                            <td class="text-muted small">{{ reel.invoice_number or '—' }}</td>
+                            <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                            <td>
+                                {% if reel.status == 'needs_revision' %}
+                                <span class="badge bg-secondary">Needs Revision</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark">Pending Approval</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-muted small">{{ reel.created_at.strftime('%d %b %Y') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="card-body text-center text-muted py-4">
+            <i class="bi bi-inbox display-6 d-block mb-2"></i>
+            No reels awaiting approval.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Pending Master Data -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-info text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-database-add"></i>
+            <strong>Master Data Awaiting Approval</strong>
+            <span class="badge bg-dark ms-1">{{ pending_master|length }}</span>
+        </div>
+        {% if pending_master %}
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Type</th>
+                            <th>Name</th>
+                            <th>GSM Value</th>
+                            <th>Description</th>
+                            <th>Submitted</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for md in pending_master %}
+                        <tr>
+                            <td>
+                                {% if md.data_type == 'vendor' %}
+                                <span class="badge bg-secondary">Vendor</span>
+                                {% elif md.data_type == 'material_type' %}
+                                <span class="badge bg-primary">Material Type</span>
+                                {% elif md.data_type == 'reel_width' %}
+                                <span class="badge bg-dark">Reel Size</span>
+                                {% else %}
+                                <span class="badge bg-success">GSM/Grade</span>
+                                {% endif %}
+                            </td>
+                            <td><strong>{{ md.name }}</strong></td>
+                            <td>{{ md.gsm_value|int if md.gsm_value else '—' }}</td>
+                            <td class="text-muted small">{{ md.description or '—' }}</td>
+                            <td class="text-muted small">{{ md.created_at.strftime('%d %b %Y') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="card-body text-center text-muted py-4">
+            <i class="bi bi-inbox display-6 d-block mb-2"></i>
+            No master data awaiting approval.
+        </div>
+        {% endif %}
+    </div>
+
+</div><!-- /approvalsPane -->
+
+
+<!-- ═══════════════════════════════════════════════ PRODUCTION TAB -->
+<div class="tab-pane fade" id="productionPane" role="tabpanel">
+
+    <!-- Pending production requests -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-warning text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-hourglass-split"></i>
+            <strong>Sent to Production — Pending Approval</strong>
+            <span class="badge bg-dark ms-1">{{ pending_production|length }}</span>
+        </div>
+        {% if pending_production %}
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Reel ID</th>
+                            <th>Vendor</th>
+                            <th>Material</th>
+                            <th>GSM</th>
+                            <th>Width</th>
+                            <th class="text-end">Weight (kg)</th>
+                            <th>Requested</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reel in pending_production %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
+                                   class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
+                            </td>
+                            <td>{{ reel.vendor.name }}</td>
+                            <td>{{ reel.material_type.name }}</td>
+                            <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                            <td>{{ reel.reel_width|int }} mm</td>
+                            <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                            <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="card-body text-center text-muted py-4">
+            <i class="bi bi-inbox display-6 d-block mb-2"></i>
+            No pending production requests.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Approved / in production -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-success text-white d-flex align-items-center gap-2">
+            <i class="bi bi-check-circle"></i>
+            <strong>Approved — Currently In Production</strong>
+            <span class="badge bg-white text-success ms-1">{{ in_production|length }}</span>
+        </div>
+        {% if in_production %}
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Reel ID</th>
+                            <th>Vendor</th>
+                            <th>Material</th>
+                            <th>GSM</th>
+                            <th>Width</th>
+                            <th class="text-end">Weight (kg)</th>
+                            <th>Machine</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reel in in_production %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
+                                   class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
+                            </td>
+                            <td>{{ reel.vendor.name }}</td>
+                            <td>{{ reel.material_type.name }}</td>
+                            <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                            <td>{{ reel.reel_width|int }} mm</td>
+                            <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                            <td class="text-muted small">{{ reel.current_machine.name if reel.current_machine else '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="card-body text-center text-muted py-4">
+            <i class="bi bi-inbox display-6 d-block mb-2"></i>
+            No reels currently in production.
+        </div>
+        {% endif %}
+    </div>
+
+</div><!-- /productionPane -->
+
+</div><!-- /tab-content -->
+{% endblock %}
