@@ -144,6 +144,18 @@
                     </li>
                     {% endif %}
 
+                    {% if session.role == 'operator' %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'my_notifications' %}active{% endif %}"
+                           href="{{ url_for('my_notifications') }}">
+                            <i class="bi bi-bell"></i> Notifications
+                            {% if my_pending_count > 0 %}
+                            <span class="badge bg-warning text-dark ms-1">{{ my_pending_count }}</span>
+                            {% endif %}
+                        </a>
+                    </li>
+                    {% endif %}
+
                     {% if session.role == 'operator' and rejected_reel_count > 0 %}
                     <li class="nav-item">
                         <a class="nav-link text-warning fw-semibold {% if request.endpoint == 'rejected_reels' %}active{% endif %}"
@@ -207,8 +219,8 @@
                 <ul class="navbar-nav align-items-center">
                     <!-- Notification Bell -->
                     <li class="nav-item me-2">
-                        <a class="nav-link position-relative" href="{{ url_for('notifications_page') }}" title="Notifications">
-                            <i class="bi bi-bell fs-5"></i>
+                        <a class="nav-link position-relative" href="{{ url_for('notifications_page') }}" title="Notifications" aria-label="Notifications">
+                            <i class="bi bi-bell fs-5" aria-hidden="true"></i>
                             <span id="notif-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem"></span>
                         </a>
                     </li>

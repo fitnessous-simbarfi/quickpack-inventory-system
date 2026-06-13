@@ -1,198 +1,489 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 
 {% block title %}Approvals — Quickpack Inventory{% endblock %}
 
 {% block content %}
 <div class="row mb-3 align-items-center">
     <div class="col">
-        <h2 class="mb-0"><i class="bi bi-check2-circle"></i> Approval Navigation</h2>
+        <h2 class="mb-0"><i class="bi bi-check2-circle"></i> Approvals</h2>
         <p class="text-muted mb-0">Review operator requests and master data submissions</p>
     </div>
-    {% if reel_total == 0 and md_total == 0 %}
     <div class="col-auto">
+        {% if reel_total + md_total == 0 %}
         <span class="badge bg-success fs-6"><i class="bi bi-check-circle-fill"></i> All clear</span>
-    </div>
-    {% else %}
-    <div class="col-auto">
+        {% else %}
         <span class="badge bg-warning text-dark fs-6">{{ reel_total + md_total }} pending</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Bootstrap Tabs -->
+<ul class="nav nav-tabs mb-3" id="approvalTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pendingPane"
+                type="button" role="tab">
+            <i class="bi bi-clock"></i> Pending
+            {% if reel_total + md_total > 0 %}
+            <span class="badge bg-warning text-dark ms-1">{{ reel_total + md_total }}</span>
+            {% endif %}
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approvedPane"
+                type="button" role="tab">
+            <i class="bi bi-check-circle"></i> Approved
+            <span class="badge bg-success ms-1">{{ approved_items|length }}</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="rejected-tab" data-bs-toggle="tab" data-bs-target="#rejectedPane"
+                type="button" role="tab">
+            <i class="bi bi-x-circle"></i> Rejected
+            <span class="badge bg-danger ms-1">{{ rejected_reels|length }}</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="approvalTabContent">
+
+<!-- ═══════════════════════════════════════════════════════ PENDING TAB -->
+<div class="tab-pane fade show active" id="pendingPane" role="tabpanel">
+
+    {% if reel_total == 0 and md_total == 0 %}
+    <div class="alert alert-success text-center py-5">
+        <i class="bi bi-check-circle-fill display-4 d-block mb-3 text-success"></i>
+        <h4>All Caught Up!</h4>
+        <p class="mb-0">There are no pending approvals at this time.</p>
     </div>
     {% endif %}
-</div>
 
-{% if reel_total == 0 and md_total == 0 %}
-<div class="alert alert-success text-center py-5">
-    <i class="bi bi-check-circle-fill display-4 d-block mb-3 text-success"></i>
-    <h4>All Caught Up!</h4>
-    <p class="mb-0">There are no pending approvals at this time.</p>
-</div>
-{% endif %}
+    <!-- ── Sub-tabs ────────────────────────────────────────────────── -->
+    <ul class="nav nav-tabs mb-3" id="pendingSubTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="sub-new-tab" data-bs-toggle="tab"
+                    data-bs-target="#subNewPane" type="button" role="tab" data-subtab="new">
+                <i class="bi bi-box-seam"></i> New Reels
+                {% if new_total > 0 %}<span class="badge bg-warning text-dark ms-1">{{ new_total }}</span>{% endif %}
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="sub-prod-tab" data-bs-toggle="tab"
+                    data-bs-target="#subProdPane" type="button" role="tab" data-subtab="prod">
+                <i class="bi bi-arrow-right-circle"></i> Send to Production
+                {% if prod_total > 0 %}<span class="badge bg-info text-dark ms-1">{{ prod_total }}</span>{% endif %}
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="sub-return-tab" data-bs-toggle="tab"
+                    data-bs-target="#subReturnPane" type="button" role="tab" data-subtab="return">
+                <i class="bi bi-arrow-left-circle"></i> Return from Production
+                {% if return_total > 0 %}<span class="badge bg-primary ms-1">{{ return_total }}</span>{% endif %}
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="sub-md-tab" data-bs-toggle="tab"
+                    data-bs-target="#subMdPane" type="button" role="tab" data-subtab="md">
+                <i class="bi bi-database-add"></i> Master Data
+                {% if md_total > 0 %}<span class="badge bg-secondary ms-1">{{ md_total }}</span>{% endif %}
+            </button>
+        </li>
+    </ul>
 
-<!-- ── Card 1: Pending Reel Approvals ─────────────────────────────────────── -->
-<div class="card mb-4 shadow-sm">
-    <div class="card-header bg-warning text-dark d-flex align-items-center justify-content-between"
-         style="cursor:pointer" id="reelCardHeader"
-         onclick="toggleSection('reelBody','reelChevron')">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-vinyl"></i>
-            <strong>Pending Reel Approval</strong>
-            <span class="badge bg-dark ms-1">{{ reel_total }}</span>
-        </div>
-        <i class="bi bi-chevron-up" id="reelChevron" style="transition:transform 0.25s"></i>
-    </div>
+    <div class="tab-content" id="pendingSubTabContent">
 
-    <div id="reelBody">
-        {% if reel_total == 0 %}
-        <div class="card-body text-center text-muted py-4">
-            <i class="bi bi-inbox display-6 d-block mb-2"></i>
-            No reel approvals pending.
-        </div>
-        {% else %}
-        <div class="card-body">
-            <div class="mb-3">
-                <input type="search"
-                       class="form-control"
-                       data-table-search="reel-approvals-table"
-                       placeholder="Search by Reel ID, Vendor, Material, GSM…"
-                       aria-label="Search pending reels">
+    <!-- ══ SUB-TAB: New Reels ═══════════════════════════════════════ -->
+    <div class="tab-pane fade show active" id="subNewPane" role="tabpanel">
+
+        {% if new_total > 0 %}
+        <!-- Bulk Approve -->
+        <div class="card mb-3 border-success">
+            <div class="card-header bg-success text-white d-flex align-items-center justify-content-between"
+                 style="cursor:pointer" onclick="toggleSection('bulkBody','bulkChevron')">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-lightning-charge"></i>
+                    <strong>Bulk Approve by Invoice / Reel Size</strong>
+                </div>
+                <i class="bi bi-chevron-down" id="bulkChevron" style="transition:transform 0.25s"></i>
+            </div>
+            <div id="bulkBody" style="display:none;">
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('approve_bulk') }}"
+                          onsubmit="return confirm('Approve ALL pending new reels matching these criteria?');">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label">Invoice Number</label>
+                                <input type="text" class="form-control" name="invoice_number" placeholder="e.g. INV-2024-001">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Reel Size (mm)</label>
+                                <select class="form-select" name="reel_size">
+                                    <option value="">Any size</option>
+                                    {% for w in reel_widths_pending %}
+                                    <option value="{{ w }}">{{ w }} mm</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-auto">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="bi bi-check2-all"></i> Approve All Matching
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-text mt-2">At least one field required.</div>
+                    </form>
+                </div>
             </div>
         </div>
+        {% endif %}
+
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                {% if new_total == 0 %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                    No new reels awaiting approval.
+                </div>
+                {% else %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Reel ID</th><th>Vendor</th><th>Material</th>
+                                <th>GSM</th><th>Width</th><th>Invoice</th>
+                                <th>Weight (kg)</th><th>Submitted By</th><th>Date</th><th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reel in new_items %}
+                            <tr>
+                                <td><a href="{{ url_for('reel_detail', reel_id=reel.id, ref='approvals') }}" class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a></td>
+                                <td>{{ reel.vendor.name }}</td>
+                                <td>{{ reel.material_type.name }}</td>
+                                <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                                <td>{{ reel.reel_width|int }} mm</td>
+                                <td class="text-muted small">{{ reel.invoice_number or '—' }}</td>
+                                <td>{{ reel.current_weight|to_tons }}</td>
+                                <td>{{ reel.received_by_user.full_name if reel.received_by_user else '—' }}</td>
+                                <td class="text-muted small">{{ reel.created_at.strftime('%d %b %Y') }}</td>
+                                <td>
+                                    <div class="d-flex gap-1 flex-wrap">
+                                        <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                        </form>
+                                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectNewModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                        <button class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#revisitModal{{ reel.id }}" title="Send for revision"><i class="bi bi-arrow-return-left"></i></button>
+                                    </div>
+                                    <div class="modal fade" id="rejectNewModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog"><div class="modal-content">
+                                            <div class="modal-header"><h5 class="modal-title">Reject — {{ reel.reel_id_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <form method="POST" action="{{ url_for('reject_reel', reel_id=reel.id) }}">
+                                                <div class="modal-body">
+                                                    <div class="alert alert-danger py-2 small">The reel will be marked as Rejected.</div>
+                                                    <label class="form-label fw-semibold">Reason (optional)</label>
+                                                    <textarea class="form-control" name="rejection_reason" rows="2" placeholder="Explain the rejection…"></textarea>
+                                                </div>
+                                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger"><i class="bi bi-x-circle"></i> Reject</button></div>
+                                            </form>
+                                        </div></div>
+                                    </div>
+                                    <div class="modal fade" id="revisitModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog"><div class="modal-content">
+                                            <div class="modal-header"><h5 class="modal-title">Send for Revision — {{ reel.reel_id_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <form method="POST" action="{{ url_for('revisit_reel', reel_id=reel.id) }}">
+                                                <div class="modal-body">
+                                                    <div class="alert alert-info py-2 small">The operator will be notified and can edit before resubmitting.</div>
+                                                    <label class="form-label fw-semibold">Instructions (optional)</label>
+                                                    <textarea class="form-control" name="revisit_reason" rows="2" placeholder="What should the operator fix?"></textarea>
+                                                </div>
+                                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-secondary"><i class="bi bi-arrow-return-left"></i> Send for Revision</button></div>
+                                            </form>
+                                        </div></div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if new_total_pages > 1 %}
+                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                    <small class="text-muted">{{ new_total }} reels · page {{ new_page }} of {{ new_total_pages }}</small>
+                    <nav><ul class="pagination pagination-sm mb-0">
+                        <li class="page-item {% if new_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page-1, prod_page=prod_page, return_page=return_page, md_page=md_page, tab='new') }}">‹</a></li>
+                        {% for p in range(1, new_total_pages + 1) %}<li class="page-item {% if p == new_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=p, prod_page=prod_page, return_page=return_page, md_page=md_page, tab='new') }}">{{ p }}</a></li>{% endfor %}
+                        <li class="page-item {% if new_page == new_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page+1, prod_page=prod_page, return_page=return_page, md_page=md_page, tab='new') }}">›</a></li>
+                    </ul></nav>
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ SUB-TAB: Send to Production ══════════════════════════════ -->
+    <div class="tab-pane fade" id="subProdPane" role="tabpanel">
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                {% if prod_total == 0 %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                    No production requests awaiting approval.
+                </div>
+                {% else %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Reel ID</th><th>Vendor</th><th>Material</th>
+                                <th>GSM</th><th>Width</th><th>Invoice</th>
+                                <th>Weight (kg)</th><th>Requested By</th><th>Requested</th><th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reel in prod_items %}
+                            <tr>
+                                <td><a href="{{ url_for('reel_detail', reel_id=reel.id, ref='approvals') }}" class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a></td>
+                                <td>{{ reel.vendor.name }}</td>
+                                <td>{{ reel.material_type.name }}</td>
+                                <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                                <td>{{ reel.reel_width|int }} mm</td>
+                                <td class="text-muted small">{{ reel.invoice_number or '—' }}</td>
+                                <td>{{ reel.current_weight|to_tons }}</td>
+                                <td>{{ reel.received_by_user.full_name if reel.received_by_user else '—' }}</td>
+                                <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') if reel.updated_at else '—' }}</td>
+                                <td>
+                                    <div class="d-flex gap-1 flex-wrap">
+                                        <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                        </form>
+                                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectProdModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                    </div>
+                                    <div class="modal fade" id="rejectProdModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog"><div class="modal-content">
+                                            <div class="modal-header"><h5 class="modal-title">Reject — {{ reel.reel_id_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <form method="POST" action="{{ url_for('reject_reel', reel_id=reel.id) }}">
+                                                <div class="modal-body">
+                                                    <div class="alert alert-warning py-2 small">Reel will be returned to inventory.</div>
+                                                    <label class="form-label fw-semibold">Reason (optional)</label>
+                                                    <textarea class="form-control" name="rejection_reason" rows="2" placeholder="Explain the rejection…"></textarea>
+                                                </div>
+                                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger"><i class="bi bi-x-circle"></i> Reject</button></div>
+                                            </form>
+                                        </div></div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if prod_total_pages > 1 %}
+                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                    <small class="text-muted">{{ prod_total }} requests · page {{ prod_page }} of {{ prod_total_pages }}</small>
+                    <nav><ul class="pagination pagination-sm mb-0">
+                        <li class="page-item {% if prod_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page-1, return_page=return_page, md_page=md_page, tab='prod') }}">‹</a></li>
+                        {% for p in range(1, prod_total_pages + 1) %}<li class="page-item {% if p == prod_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=p, return_page=return_page, md_page=md_page, tab='prod') }}">{{ p }}</a></li>{% endfor %}
+                        <li class="page-item {% if prod_page == prod_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page+1, return_page=return_page, md_page=md_page, tab='prod') }}">›</a></li>
+                    </ul></nav>
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ SUB-TAB: Return from Production ══════════════════════════ -->
+    <div class="tab-pane fade" id="subReturnPane" role="tabpanel">
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                {% if return_total == 0 %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                    No return requests awaiting approval.
+                </div>
+                {% else %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Reel ID</th><th>Vendor</th><th>Material</th>
+                                <th>GSM</th><th>Width</th>
+                                <th>Weight Used (kg)</th><th>Remaining (kg)</th>
+                                <th>Performed By</th><th>Requested</th><th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in return_items %}
+                            {% set reel = item.reel %}
+                            <tr>
+                                <td><a href="{{ url_for('reel_detail', reel_id=reel.id, ref='approvals') }}" class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a></td>
+                                <td>{{ reel.vendor.name }}</td>
+                                <td>{{ reel.material_type.name }}</td>
+                                <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                                <td>{{ reel.reel_width|int }} mm</td>
+                                <td><strong class="text-danger">{{ item.weight_used|to_tons }}</strong></td>
+                                <td>{% if item.remaining <= 0 %}<span class="badge bg-danger">Consumed</span>{% else %}<span class="text-success">{{ item.remaining|to_tons }}</span>{% endif %}</td>
+                                <td>{{ item.performed_by }}</td>
+                                <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') if reel.updated_at else '—' }}</td>
+                                <td>
+                                    <div class="d-flex gap-1 flex-wrap">
+                                        <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                        </form>
+                                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectReturnModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                    </div>
+                                    <div class="modal fade" id="rejectReturnModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog"><div class="modal-content">
+                                            <div class="modal-header"><h5 class="modal-title">Reject Return — {{ reel.reel_id_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <form method="POST" action="{{ url_for('reject_reel', reel_id=reel.id) }}">
+                                                <div class="modal-body">
+                                                    <div class="alert alert-warning py-2 small">Reel will remain in production.</div>
+                                                    <label class="form-label fw-semibold">Reason (optional)</label>
+                                                    <textarea class="form-control" name="rejection_reason" rows="2" placeholder="Explain the rejection…"></textarea>
+                                                </div>
+                                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger"><i class="bi bi-x-circle"></i> Reject</button></div>
+                                            </form>
+                                        </div></div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if return_total_pages > 1 %}
+                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                    <small class="text-muted">{{ return_total }} requests · page {{ return_page }} of {{ return_total_pages }}</small>
+                    <nav><ul class="pagination pagination-sm mb-0">
+                        <li class="page-item {% if return_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page-1, md_page=md_page, tab='return') }}">‹</a></li>
+                        {% for p in range(1, return_total_pages + 1) %}<li class="page-item {% if p == return_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=p, md_page=md_page, tab='return') }}">{{ p }}</a></li>{% endfor %}
+                        <li class="page-item {% if return_page == return_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page+1, md_page=md_page, tab='return') }}">›</a></li>
+                    </ul></nav>
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ SUB-TAB: Master Data ══════════════════════════════════════ -->
+    <div class="tab-pane fade" id="subMdPane" role="tabpanel">
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                {% if md_total == 0 %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                    No master data suggestions pending.
+                </div>
+                {% else %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Type</th><th>Name</th><th>GSM Value</th><th>Description</th><th>Submitted By</th><th>Date</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for md in pending_md %}
+                            <tr>
+                                <td>
+                                    {% if md.data_type == 'vendor' %}<span class="badge bg-secondary">Vendor</span>
+                                    {% elif md.data_type == 'material_type' %}<span class="badge bg-primary">Material Type</span>
+                                    {% else %}<span class="badge bg-success">GSM/Grade</span>{% endif %}
+                                </td>
+                                <td><strong>{{ md.name }}</strong></td>
+                                <td>{{ md.gsm_value|int if md.gsm_value else '—' }}</td>
+                                <td class="text-muted small">{{ md.description or '—' }}</td>
+                                <td>{{ md.submitter.full_name if md.submitter else '—' }}</td>
+                                <td class="text-muted small">{{ md.created_at.strftime('%d %b %Y') }}</td>
+                                <td>
+                                    <div class="d-flex gap-1">
+                                        <form method="POST" action="{{ url_for('approve_master_data', suggestion_id=md.id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                        </form>
+                                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectMDModal{{ md.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                    </div>
+                                    <div class="modal fade" id="rejectMDModal{{ md.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog"><div class="modal-content">
+                                            <div class="modal-header"><h5 class="modal-title">Reject — {{ md.name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                            <form method="POST" action="{{ url_for('reject_master_data', suggestion_id=md.id) }}">
+                                                <div class="modal-body">
+                                                    <label class="form-label fw-semibold">Reason (optional)</label>
+                                                    <textarea class="form-control" name="rejection_reason" rows="2" placeholder="Explain why this was rejected…"></textarea>
+                                                </div>
+                                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger"><i class="bi bi-x-circle"></i> Reject</button></div>
+                                            </form>
+                                        </div></div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if md_total_pages > 1 %}
+                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                    <small class="text-muted">{{ md_total }} items · page {{ md_page }} of {{ md_total_pages }}</small>
+                    <nav><ul class="pagination pagination-sm mb-0">
+                        <li class="page-item {% if md_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page, md_page=md_page-1, tab='md') }}">‹</a></li>
+                        {% for p in range(1, md_total_pages + 1) %}<li class="page-item {% if p == md_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page, md_page=p, tab='md') }}">{{ p }}</a></li>{% endfor %}
+                        <li class="page-item {% if md_page == md_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page, md_page=md_page+1, tab='md') }}">›</a></li>
+                    </ul></nav>
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    </div><!-- /pendingSubTabContent -->
+
+</div><!-- /pendingPane -->
+
+
+<!-- ═══════════════════════════════════════════════════════ APPROVED TAB -->
+<div class="tab-pane fade" id="approvedPane" role="tabpanel">
+    <div class="card shadow-sm">
+        <div class="card-header bg-success text-white">
+            <i class="bi bi-check-circle"></i> Recently Approved Reels
+            <span class="badge bg-white text-success ms-1">{{ approved_items|length }}</span>
+        </div>
+        {% if approved_items %}
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table id="reel-approvals-table" class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Type</th>
                             <th>Reel ID</th>
                             <th>Vendor</th>
                             <th>Material</th>
                             <th>GSM</th>
                             <th>Width</th>
-                            <th>Weight</th>
-                            <th>Submitted By</th>
-                            <th>Date</th>
-                            <th>Actions</th>
+                            <th>Invoice</th>
+                            <th class="text-end">Weight (kg)</th>
+                            <th>Status</th>
+                            <th>Approved At</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for item in reel_items %}
+                        {% for item in approved_items %}
                         {% set reel = item.reel %}
                         <tr>
                             <td>
-                                {% if item.type == 'new' %}
-                                <span class="badge bg-warning text-dark">New Reel</span>
-                                {% elif item.type == 'production' %}
-                                <span class="badge bg-info text-dark">→ Production</span>
-                                {% else %}
-                                <span class="badge bg-primary">← Return</span>
-                                {% endif %}
+                                <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='approvals') }}"
+                                   class="fw-semibold text-decoration-none">
+                                    {{ reel.reel_id_number }}
+                                </a>
                             </td>
-                            <td><strong>{{ reel.reel_id_number }}</strong></td>
                             <td>{{ reel.vendor.name }}</td>
                             <td>{{ reel.material_type.name }}</td>
                             <td>{{ reel.grade.gsm_value|int }} GSM</td>
-                            <td>{{ reel.reel_width|int }}</td>
+                            <td>{{ reel.reel_width|int }} mm</td>
+                            <td class="text-muted small">{{ reel.invoice_number or '—' }}</td>
+                            <td class="text-end">{{ reel.current_weight|to_tons }} kg</td>
                             <td>
-                                {% if item.type == 'return' %}
-                                <span class="text-muted small">Used: <strong class="text-danger">{{ item.weight_used|to_tons }} kg</strong></span><br>
-                                {% if item.remaining <= 0 %}
-                                <span class="badge bg-danger">Consumed</span>
-                                {% else %}
-                                <span class="text-success small">Rem: {{ item.remaining|to_tons }} kg</span>
-                                {% endif %}
-                                {% else %}
-                                {{ reel.initial_weight|to_tons }} kg
-                                {% endif %}
+                                {{ ui.status_badge(reel.status) }}
                             </td>
-                            <td>
-                                {% if item.type == 'return' %}
-                                {{ item.performed_by }}
-                                {% else %}
-                                {{ reel.received_by_user.full_name if reel.received_by_user else '—' }}
-                                {% endif %}
-                            </td>
-                            <td class="text-muted small">{{ reel.created_at.strftime('%d %b %Y') }}</td>
-                            <td>
-                                <div class="d-flex gap-1 flex-wrap">
-                                    <!-- Approve -->
-                                    <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
-                                        <button type="submit" class="btn btn-success btn-sm" title="Approve">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
-                                    </form>
-
-                                    <!-- Reject -->
-                                    <button type="button" class="btn btn-danger btn-sm" title="Reject"
-                                        data-bs-toggle="modal" data-bs-target="#rejectModal{{ reel.id }}">
-                                        <i class="bi bi-x-lg"></i>
-                                    </button>
-
-                                    <!-- Revisit (new reels only) -->
-                                    {% if item.type == 'new' %}
-                                    <button type="button" class="btn btn-secondary btn-sm" title="Send back for revision"
-                                        data-bs-toggle="modal" data-bs-target="#revisitModal{{ reel.id }}">
-                                        <i class="bi bi-arrow-return-left"></i>
-                                    </button>
-                                    {% endif %}
-                                </div>
-
-                                <!-- Reject Modal -->
-                                <div class="modal fade" id="rejectModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <div class="modal-header">
-                                                <h5 class="modal-title">Reject — {{ reel.reel_id_number }}</h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                            </div>
-                                            <form method="POST" action="{{ url_for('reject_reel', reel_id=reel.id) }}">
-                                                <div class="modal-body">
-                                                    {% if item.type == 'new' %}
-                                                    <div class="alert alert-danger py-2 small">This will permanently delete the reel record.</div>
-                                                    {% elif item.type == 'production' %}
-                                                    <div class="alert alert-warning py-2 small">Reel will be returned to inventory.</div>
-                                                    {% else %}
-                                                    <div class="alert alert-warning py-2 small">Reel will remain in production.</div>
-                                                    {% endif %}
-                                                    <div class="mb-2">
-                                                        <label class="form-label fw-semibold">Reason (optional)</label>
-                                                        <textarea class="form-control" name="rejection_reason" rows="2" placeholder="Explain the rejection…"></textarea>
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                    <button type="submit" class="btn btn-danger"><i class="bi bi-x-circle"></i> Reject</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Revisit Modal (new reels only) -->
-                                {% if item.type == 'new' %}
-                                <div class="modal fade" id="revisitModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <div class="modal-header">
-                                                <h5 class="modal-title">Send for Revision — {{ reel.reel_id_number }}</h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                            </div>
-                                            <form method="POST" action="{{ url_for('revisit_reel', reel_id=reel.id) }}">
-                                                <div class="modal-body">
-                                                    <div class="alert alert-info py-2 small">The operator will be notified and can edit the reel before resubmitting.</div>
-                                                    <div class="mb-2">
-                                                        <label class="form-label fw-semibold">Reason / Instructions (optional)</label>
-                                                        <textarea class="form-control" name="revisit_reason" rows="2" placeholder="What should the operator fix?"></textarea>
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                    <button type="submit" class="btn btn-secondary"><i class="bi bi-arrow-return-left"></i> Send for Revision</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                                {% endif %}
-                            </td>
+                            <td class="text-muted small">{{ item.approved_at.strftime('%d %b %Y %H:%M') }}</td>
                         </tr>
                         {% endfor %}
                         <tr data-no-results style="display:none;">
@@ -203,155 +494,74 @@
                     </tbody>
                 </table>
             </div>
-
-            <!-- Reel Pagination -->
-            {% if reel_total_pages > 1 %}
-            <div class="card-footer d-flex justify-content-between align-items-center py-2">
-                <small class="text-muted">{{ reel_total }} items · page {{ reel_page }} of {{ reel_total_pages }}</small>
-                <nav>
-                    <ul class="pagination pagination-sm mb-0">
-                        <li class="page-item {% if reel_page == 1 %}disabled{% endif %}">
-                            <a class="page-link" href="{{ url_for('approvals', reel_page=reel_page-1, md_page=md_page) }}">‹</a>
-                        </li>
-                        {% for p in range(1, reel_total_pages + 1) %}
-                        <li class="page-item {% if p == reel_page %}active{% endif %}">
-                            <a class="page-link" href="{{ url_for('approvals', reel_page=p, md_page=md_page) }}">{{ p }}</a>
-                        </li>
-                        {% endfor %}
-                        <li class="page-item {% if reel_page == reel_total_pages %}disabled{% endif %}">
-                            <a class="page-link" href="{{ url_for('approvals', reel_page=reel_page+1, md_page=md_page) }}">›</a>
-                        </li>
-                    </ul>
-                </nav>
-            </div>
-            {% endif %}
+        </div>
+        {% else %}
+        <div class="card-body text-center text-muted py-5">
+            <i class="bi bi-check-circle display-6 d-block mb-2"></i>
+            No approved reels yet.
         </div>
         {% endif %}
     </div>
-</div>
+</div><!-- /approvedPane -->
 
-<!-- ── Card 2: Pending Master Data ────────────────────────────────────────── -->
-<div class="card mb-4 shadow-sm">
-    <div class="card-header bg-info text-dark d-flex align-items-center justify-content-between"
-         style="cursor:pointer" id="mdCardHeader"
-         onclick="toggleSection('mdBody','mdChevron')">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-database-add"></i>
-            <strong>Pending Master Data</strong>
-            <span class="badge bg-dark ms-1">{{ md_total }}</span>
-        </div>
-        <i class="bi bi-chevron-up" id="mdChevron" style="transition:transform 0.25s"></i>
-    </div>
 
-    <div id="mdBody">
-        {% if md_total == 0 %}
-        <div class="card-body text-center text-muted py-4">
-            <i class="bi bi-inbox display-6 d-block mb-2"></i>
-            No master data suggestions pending.
+<!-- ═══════════════════════════════════════════════════════ REJECTED TAB -->
+<div class="tab-pane fade" id="rejectedPane" role="tabpanel">
+    <div class="card shadow-sm">
+        <div class="card-header bg-danger text-white">
+            <i class="bi bi-x-circle"></i> Rejected Reels
+            <span class="badge bg-white text-danger ms-1">{{ rejected_reels|length }}</span>
         </div>
-        {% else %}
+        {% if rejected_reels %}
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Type</th>
-                            <th>Name</th>
-                            <th>GSM Value</th>
-                            <th>Description</th>
+                            <th>Reel ID</th>
+                            <th>Vendor</th>
+                            <th>Material</th>
+                            <th>GSM</th>
+                            <th>Width</th>
+                            <th>Invoice</th>
                             <th>Submitted By</th>
+                            <th>Rejection Reason</th>
                             <th>Date</th>
-                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for md in pending_md %}
+                        {% for reel in rejected_reels %}
                         <tr>
                             <td>
-                                {% if md.data_type == 'vendor' %}
-                                <span class="badge bg-secondary">Vendor</span>
-                                {% elif md.data_type == 'material_type' %}
-                                <span class="badge bg-primary">Material Type</span>
-                                {% else %}
-                                <span class="badge bg-success">GSM/Grade</span>
-                                {% endif %}
+                                <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='approvals') }}"
+                                   class="fw-semibold text-decoration-none text-danger">
+                                    {{ reel.reel_id_number }}
+                                </a>
                             </td>
-                            <td><strong>{{ md.name }}</strong></td>
-                            <td>{{ md.gsm_value|int if md.gsm_value else '—' }}</td>
-                            <td class="text-muted small">{{ md.description or '—' }}</td>
-                            <td>{{ md.submitter.full_name if md.submitter else '—' }}</td>
-                            <td class="text-muted small">{{ md.created_at.strftime('%d %b %Y') }}</td>
-                            <td>
-                                <div class="d-flex gap-1">
-                                    <!-- Approve -->
-                                    <form method="POST" action="{{ url_for('approve_master_data', suggestion_id=md.id) }}" class="d-inline">
-                                        <button type="submit" class="btn btn-success btn-sm" title="Approve">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
-                                    </form>
-
-                                    <!-- Reject -->
-                                    <button type="button" class="btn btn-danger btn-sm" title="Reject"
-                                        data-bs-toggle="modal" data-bs-target="#rejectMDModal{{ md.id }}">
-                                        <i class="bi bi-x-lg"></i>
-                                    </button>
-                                </div>
-
-                                <!-- Reject MD Modal -->
-                                <div class="modal fade" id="rejectMDModal{{ md.id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <div class="modal-header">
-                                                <h5 class="modal-title">Reject — {{ md.name }}</h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                            </div>
-                                            <form method="POST" action="{{ url_for('reject_master_data', suggestion_id=md.id) }}">
-                                                <div class="modal-body">
-                                                    <div class="mb-2">
-                                                        <label class="form-label fw-semibold">Reason (optional)</label>
-                                                        <textarea class="form-control" name="rejection_reason" rows="2" placeholder="Explain why this was rejected…"></textarea>
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                    <button type="submit" class="btn btn-danger"><i class="bi bi-x-circle"></i> Reject</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
+                            <td>{{ reel.vendor.name }}</td>
+                            <td>{{ reel.material_type.name }}</td>
+                            <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                            <td>{{ reel.reel_width|int }} mm</td>
+                            <td class="text-muted small">{{ reel.invoice_number or '—' }}</td>
+                            <td>{{ reel.received_by_user.full_name if reel.received_by_user else '—' }}</td>
+                            <td class="text-muted small">{{ reel.rejection_reason or '—' }}</td>
+                            <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-
-            <!-- Master Data Pagination -->
-            {% if md_total_pages > 1 %}
-            <div class="card-footer d-flex justify-content-between align-items-center py-2">
-                <small class="text-muted">{{ md_total }} items · page {{ md_page }} of {{ md_total_pages }}</small>
-                <nav>
-                    <ul class="pagination pagination-sm mb-0">
-                        <li class="page-item {% if md_page == 1 %}disabled{% endif %}">
-                            <a class="page-link" href="{{ url_for('approvals', reel_page=reel_page, md_page=md_page-1) }}">‹</a>
-                        </li>
-                        {% for p in range(1, md_total_pages + 1) %}
-                        <li class="page-item {% if p == md_page %}active{% endif %}">
-                            <a class="page-link" href="{{ url_for('approvals', reel_page=reel_page, md_page=p) }}">{{ p }}</a>
-                        </li>
-                        {% endfor %}
-                        <li class="page-item {% if md_page == md_total_pages %}disabled{% endif %}">
-                            <a class="page-link" href="{{ url_for('approvals', reel_page=reel_page, md_page=md_page+1) }}">›</a>
-                        </li>
-                    </ul>
-                </nav>
-            </div>
-            {% endif %}
+        </div>
+        {% else %}
+        <div class="card-body text-center text-muted py-5">
+            <i class="bi bi-x-circle display-6 d-block mb-2"></i>
+            No rejected reels.
         </div>
         {% endif %}
     </div>
-</div>
+</div><!-- /rejectedPane -->
+
+</div><!-- /tab-content -->
 {% endblock %}
 
 {% block extra_js %}
@@ -367,17 +577,13 @@ function toggleSection(bodyId, chevronId) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    ['reelBody', 'mdBody'].forEach(function (id) {
-        var chevronId = id === 'reelBody' ? 'reelChevron' : 'mdChevron';
-        var stored;
-        try { stored = sessionStorage.getItem('approvals_' + id); } catch(e) {}
-        if (stored === 'closed') {
-            var body = document.getElementById(id);
-            var chevron = document.getElementById(chevronId);
-            if (body) body.style.display = 'none';
-            if (chevron) chevron.style.transform = 'rotate(180deg)';
-        }
-    });
+    // Restore active sub-tab from URL ?tab= param so pagination keeps you on the right tab
+    var params = new URLSearchParams(window.location.search);
+    var activeTab = params.get('tab');
+    if (activeTab) {
+        var btn = document.querySelector('#pendingSubTabs button[data-subtab="' + activeTab + '"]');
+        if (btn) { new bootstrap.Tab(btn).show(); }
+    }
 });
 </script>
 {% endblock %}

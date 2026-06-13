@@ -519,6 +519,26 @@ def inject_rejected_count():
     return {'rejected_reel_count': 0}
 
 
+@app.context_processor
+def inject_my_pending_count():
+    """Inject the operator's count of own pending items for the Notifications nav badge.
+
+    Counts the operator's reels awaiting approval and their pending master-data
+    suggestions — i.e. items that are still waiting on an admin/manager decision.
+    """
+    if session.get('role') == 'operator' and session.get('user_id'):
+        uid = session['user_id']
+        reel_pending = Reel.query.filter(
+            Reel.received_by == uid,
+            Reel.status.in_([ReelStatus.PENDING_APPROVAL, ReelStatus.NEEDS_REVISION])
+        ).count()
+        md_pending = PendingMasterData.query.filter_by(
+            submitted_by=uid, status='pending'
+        ).count()
+        return {'my_pending_count': reel_pending + md_pending}
+    return {'my_pending_count': 0}
+
+
 def log_audit(action, table_name, record_id=None, old_value=None, new_value=None, description=None):
     """Log an audit trail entry.
 
@@ -853,6 +873,7 @@ def reels():
     vendor_id = request.args.get('vendor_id')
     material_type_id = request.args.get('material_type_id')
     grade_id = request.args.get('grade_id')
+    reel_width_filter = request.args.get('reel_width', '').strip()
     date_from = request.args.get('date_from')
     date_to = request.args.get('date_to')
     invoice_search = request.args.get('invoice_number', '').strip()
@@ -874,6 +895,8 @@ def reels():
         query = query.filter(Reel.material_type_id == int(material_type_id))
     if grade_id:
         query = query.filter(Reel.grade_id == int(grade_id))
+    if reel_width_filter:
+        query = query.filter(Reel.reel_width == float(reel_width_filter))
     if invoice_search:
         query = query.filter(Reel.invoice_number.ilike(f'%{invoice_search}%'))
 
@@ -924,6 +947,9 @@ def reels():
     material_types = MaterialType.query.filter_by(is_active=True).order_by(MaterialType.name).all()
     vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
     grades = GSMGrade.query.filter_by(is_active=True).order_by(GSMGrade.gsm_value).all()
+    reel_widths = sorted(set(
+        int(r.reel_width) for r in db.session.query(Reel.reel_width).distinct().all()
+    ))
 
     # --- GSM pie chart: reel count per GSM (all inventory reels) ---
     gsm_dist_raw = db.session.query(
@@ -947,7 +973,7 @@ def reels():
     top5_gsm = [(int(r.gsm_value), int(r.count), float(r.total_weight or 0)) for r in top5_gsm_raw]
 
     # --- Filtered bar chart data (only when filters are active) ---
-    has_filters = any([status, vendor_id, material_type_id, grade_id, date_from, date_to, invoice_search])
+    has_filters = any([status, vendor_id, material_type_id, grade_id, reel_width_filter, date_from, date_to, invoice_search])
     filter_chart_data = None
     if has_filters and all_filtered:
         # Group ALL filtered reels by GSM for the bar chart (not just the current page)
@@ -970,6 +996,7 @@ def reels():
                          material_types=material_types,
                          vendors=vendors,
                          grades=grades,
+                         reel_widths=reel_widths,
                          consumed_dates=consumed_dates,
                          current_status=status or '',
                          gsm_pie_data=gsm_pie_data,
@@ -1140,7 +1167,7 @@ def add_reel():
             else:
                 flash(f'Reel {reel_id_number} added to inventory successfully! (Weight: {reel_weight} kg)', 'success')
 
-            return redirect(url_for('reels'))
+            return redirect(url_for('add_reel'))
 
         except Exception as e:
             db.session.rollback()
@@ -1368,49 +1395,68 @@ def send_to_production():
     """Send a reel from inventory to a production line"""
     if request.method == 'POST':
         try:
-            reel_id = int(request.form.get('reel_id'))
+            reel_ids = [int(x) for x in request.form.getlist('reel_ids') if x]
             notes = request.form.get('notes', '').strip()
+            machine_id_raw = request.form.get('machine_id', '').strip()
+            machine_id = int(machine_id_raw) if machine_id_raw else None
 
-            reel = Reel.query.get_or_404(reel_id)
+            production_date_raw = request.form.get('production_date', '').strip()
+            if production_date_raw:
+                movement_timestamp = datetime.combine(
+                    datetime.strptime(production_date_raw, '%Y-%m-%d').date(),
+                    datetime.min.time().replace(hour=8)
+                )
+            else:
+                movement_timestamp = _utcnow()
 
-            if reel.status != ReelStatus.IN_INVENTORY:
-                flash('This reel is not available in inventory.', 'danger')
+            if not reel_ids:
+                flash('Please select at least one reel.', 'danger')
                 return redirect(url_for('send_to_production'))
 
             is_operator = session.get('role') == 'operator'
+            processed = []
 
-            if is_operator:
-                # Operator: requires approval
-                reel.status = 'pending_production'
-                movement_type = 'pending_send_production'
-                flash_msg = f'Reel {reel.reel_id_number} submitted for production approval.'
-                audit_desc = f'Operator requested to send reel {reel.reel_id_number} to production (pending approval)'
-            else:
-                # Admin/Manager: immediate
-                reel.status = ReelStatus.IN_PRODUCTION
-                movement_type = MovementType.SENT_TO_PRODUCTION
-                flash_msg = f'Reel {reel.reel_id_number} sent to production.'
-                audit_desc = f'Sent reel {reel.reel_id_number} to production'
+            for reel_id in reel_ids:
+                reel = Reel.query.get(reel_id)
+                if not reel or reel.status != ReelStatus.IN_INVENTORY:
+                    flash(f'Reel {reel_id} is not available in inventory — skipped.', 'warning')
+                    continue
 
-            reel.current_machine_id = None
+                if is_operator:
+                    reel.status = 'pending_production'
+                    movement_type = 'pending_send_production'
+                    audit_desc = f'Operator requested to send reel {reel.reel_id_number} to production (pending approval)'
+                else:
+                    reel.status = ReelStatus.IN_PRODUCTION
+                    movement_type = MovementType.SENT_TO_PRODUCTION
+                    audit_desc = f'Sent reel {reel.reel_id_number} to production'
 
-            # Create movement
-            movement = ReelMovement(
-                reel_id=reel.id,
-                movement_type=movement_type,
-                weight_before=reel.current_weight,
-                weight_after=reel.current_weight,
-                weight_used=0,
-                machine_id=None,
-                performed_by=session['user_id'],
-                notes=notes or 'Sent to production'
-            )
-            db.session.add(movement)
+                reel.current_machine_id = machine_id
 
-            log_audit('UPDATE', 'reel', reel.id, description=audit_desc)
+                movement = ReelMovement(
+                    reel_id=reel.id,
+                    movement_type=movement_type,
+                    weight_before=reel.current_weight,
+                    weight_after=reel.current_weight,
+                    weight_used=0,
+                    machine_id=machine_id,
+                    performed_by=session['user_id'],
+                    timestamp=movement_timestamp,
+                    notes=notes or 'Sent to production'
+                )
+                db.session.add(movement)
+                log_audit('UPDATE', 'reel', reel.id, description=audit_desc)
+                processed.append(reel.reel_id_number)
 
             db.session.commit()
-            flash(flash_msg, 'success')
+
+            if processed:
+                reel_list_str = ', '.join(processed)
+                if is_operator:
+                    flash(f'{len(processed)} reel(s) submitted for production approval: {reel_list_str}.', 'success')
+                else:
+                    flash(f'{len(processed)} reel(s) sent to production: {reel_list_str}.', 'success')
+
             return redirect(url_for('send_to_production') if is_operator else url_for('reels'))
 
         except Exception as e:
@@ -1430,7 +1476,8 @@ def send_to_production():
                          vendors=vendors,
                          material_types=material_types,
                          grades=grades,
-                         reel_widths=reel_widths)
+                         reel_widths=reel_widths,
+                         today=_utcnow().date())
 
 
 @app.route('/production/return', methods=['GET', 'POST'])
@@ -1439,85 +1486,103 @@ def return_from_production():
     """Return a reel from production with weight used"""
     if request.method == 'POST':
         try:
-            reel_id = int(request.form.get('reel_id'))
-            weight_used = float(request.form.get('weight_used'))  # input in kg
+            reel_ids = [int(x) for x in request.form.getlist('reel_ids') if x]
             notes = request.form.get('notes', '').strip()
 
-            reel = Reel.query.get_or_404(reel_id)
+            return_date_raw = request.form.get('return_date', '').strip()
+            if return_date_raw:
+                movement_timestamp = datetime.combine(
+                    datetime.strptime(return_date_raw, '%Y-%m-%d').date(),
+                    datetime.min.time().replace(hour=8)
+                )
+            else:
+                movement_timestamp = _utcnow()
 
-            if reel.status != ReelStatus.IN_PRODUCTION:
-                flash('This reel is not currently in production.', 'danger')
-                return redirect(url_for('return_from_production'))
-
-            if weight_used < 0:
-                flash('Weight used cannot be negative.', 'danger')
-                return redirect(url_for('return_from_production'))
-
-            if weight_used > reel.current_weight:
-                flash(f'Weight used ({round(weight_used)} kg) cannot exceed current weight ({round(reel.current_weight)} kg).', 'danger')
+            if not reel_ids:
+                flash('Please select at least one reel.', 'danger')
                 return redirect(url_for('return_from_production'))
 
             is_operator = session.get('role') == 'operator'
+            processed = []
 
-            if is_operator:
-                # Operator: requires approval — don't change weight yet
-                reel.status = ReelStatus.PENDING_RETURN
-                movement = ReelMovement(
-                    reel_id=reel.id,
-                    movement_type=MovementType.PENDING_RETURN_PRODUCTION,
-                    weight_before=reel.current_weight,
-                    weight_after=reel.current_weight,
-                    weight_used=weight_used,
-                    machine_id=None,
-                    performed_by=session['user_id'],
-                    notes=notes or 'Return from production (pending approval)'
-                )
-                db.session.add(movement)
-                log_audit('UPDATE', 'reel', reel.id,
-                         description=f'Operator requested return of reel {reel.reel_id_number} from production. Weight used: {round(weight_used)} kg (pending approval)')
-                db.session.commit()
-                flash(f'Return of reel {reel.reel_id_number} submitted for approval.', 'success')
-                return redirect(url_for('return_from_production'))
-            else:
-                # Admin/Manager: immediate processing
-                weight_before = reel.current_weight
-                remaining = reel.current_weight - weight_used
+            for reel_id in reel_ids:
+                reel = Reel.query.get(reel_id)
+                if not reel or reel.status != ReelStatus.IN_PRODUCTION:
+                    flash(f'Reel {reel_id} is not in production — skipped.', 'warning')
+                    continue
 
-                if remaining <= 0:
-                    reel.current_weight = 0
-                    reel.status = ReelStatus.CONSUMED
-                    movement_type = MovementType.CONSUMED
-                else:
-                    reel.current_weight = remaining
-                    reel.status = ReelStatus.IN_INVENTORY
-                    movement_type = MovementType.RETURNED_FROM_PRODUCTION
+                weight_used_raw = request.form.get(f'weight_used_{reel_id}', '').strip()
+                if not weight_used_raw:
+                    flash(f'No weight entered for reel {reel.reel_id_number} — skipped.', 'warning')
+                    continue
 
-                reel.current_machine_id = None
+                weight_used = float(weight_used_raw)
 
-                movement = ReelMovement(
-                    reel_id=reel.id,
-                    movement_type=movement_type,
-                    weight_before=weight_before,
-                    weight_after=reel.current_weight,
-                    weight_used=weight_used,
-                    machine_id=None,
-                    performed_by=session['user_id'],
-                    notes=notes or 'Returned from production'
-                )
-                db.session.add(movement)
+                if weight_used < 0:
+                    flash(f'Weight used cannot be negative for reel {reel.reel_id_number} — skipped.', 'warning')
+                    continue
 
-                if movement_type == MovementType.CONSUMED:
+                if weight_used > reel.current_weight:
+                    flash(f'Weight used ({round(weight_used)} kg) exceeds current weight for reel {reel.reel_id_number} — skipped.', 'warning')
+                    continue
+
+                if is_operator:
+                    reel.status = ReelStatus.PENDING_RETURN
+                    movement = ReelMovement(
+                        reel_id=reel.id,
+                        movement_type=MovementType.PENDING_RETURN_PRODUCTION,
+                        weight_before=reel.current_weight,
+                        weight_after=max(0.0, reel.current_weight - weight_used),
+                        weight_used=weight_used,
+                        machine_id=None,
+                        performed_by=session['user_id'],
+                        timestamp=movement_timestamp,
+                        notes=notes or 'Return from production (pending approval)'
+                    )
+                    db.session.add(movement)
                     log_audit('UPDATE', 'reel', reel.id,
-                             description=f'Reel {reel.reel_id_number} fully consumed. Used: {round(weight_used)} kg')
-                    db.session.commit()
-                    flash(f'Reel {reel.reel_id_number} fully consumed. Total weight used: {round(weight_used)} kg.', 'success')
+                             description=f'Operator requested return of reel {reel.reel_id_number} from production. Weight used: {round(weight_used)} kg (pending approval)')
+                    processed.append(f'{reel.reel_id_number} (pending)')
                 else:
-                    log_audit('UPDATE', 'reel', reel.id,
-                             description=f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used)} kg, Remaining: {round(remaining)} kg')
-                    db.session.commit()
-                    flash(f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used)} kg. Remaining: {round(remaining)} kg.', 'success')
+                    weight_before = reel.current_weight
+                    remaining = reel.current_weight - weight_used
 
-                return redirect(url_for('reels'))
+                    if remaining <= 0:
+                        reel.current_weight = 0
+                        reel.status = ReelStatus.CONSUMED
+                        movement_type = MovementType.CONSUMED
+                    else:
+                        reel.current_weight = remaining
+                        reel.status = ReelStatus.IN_INVENTORY
+                        movement_type = MovementType.RETURNED_FROM_PRODUCTION
+
+                    reel.current_machine_id = None
+
+                    movement = ReelMovement(
+                        reel_id=reel.id,
+                        movement_type=movement_type,
+                        weight_before=weight_before,
+                        weight_after=reel.current_weight,
+                        weight_used=weight_used,
+                        machine_id=None,
+                        performed_by=session['user_id'],
+                        timestamp=movement_timestamp,
+                        notes=notes or 'Returned from production'
+                    )
+                    db.session.add(movement)
+                    log_audit('UPDATE', 'reel', reel.id,
+                             description=f'Reel {reel.reel_id_number} returned from production. Used: {round(weight_used)} kg, Remaining: {round(reel.current_weight)} kg')
+                    processed.append(reel.reel_id_number)
+
+            db.session.commit()
+
+            if processed:
+                if is_operator:
+                    flash(f'{len(processed)} return(s) submitted for approval: {", ".join(processed)}.', 'success')
+                else:
+                    flash(f'{len(processed)} reel(s) returned from production: {", ".join(processed)}.', 'success')
+
+            return redirect(url_for('return_from_production') if is_operator else url_for('reels'))
 
         except Exception as e:
             db.session.rollback()
@@ -1529,12 +1594,15 @@ def return_from_production():
     vendors = Vendor.query.filter_by(is_active=True).order_by(Vendor.name).all()
     material_types = MaterialType.query.filter_by(is_active=True).order_by(MaterialType.name).all()
     grades = GSMGrade.query.filter_by(is_active=True).order_by(GSMGrade.gsm_value).all()
+    reel_widths = sorted(set(int(r.reel_width) for r in production_reels))
 
     return render_template('return_from_production.html',
                          production_reels=production_reels,
                          vendors=vendors,
                          material_types=material_types,
-                         grades=grades)
+                         grades=grades,
+                         reel_widths=reel_widths,
+                         today=_utcnow().date())
 
 
 @app.route('/api/reels/search')
@@ -2352,61 +2420,97 @@ def edit_user(user_id):
 @app.route('/approvals')
 @role_required('admin', 'manager')
 def approvals():
-    """Approval navigation hub — pending reels and pending master data."""
-    reel_page = request.args.get('reel_page', 1, type=int)
-    md_page = request.args.get('md_page', 1, type=int)
+    """Approval hub — split by type: new reels, production sends, production returns, and master data."""
+    new_page    = request.args.get('new_page',    1, type=int)
+    prod_page   = request.args.get('prod_page',   1, type=int)
+    return_page = request.args.get('return_page', 1, type=int)
+    md_page     = request.args.get('md_page',     1, type=int)
     per_page = 10
 
-    # Pending reels (all reel approval types combined)
+    # ── New reels awaiting first approval ─────────────────────────────────────
     pending_new_all = Reel.query.filter_by(status=ReelStatus.PENDING_APPROVAL)\
-        .order_by(Reel.created_at.desc()).all()
-    pending_production_all = Reel.query.filter_by(status='pending_production')\
-        .order_by(Reel.updated_at.desc()).all()
-    pending_return_all = Reel.query.filter_by(status=ReelStatus.PENDING_RETURN)\
-        .order_by(Reel.updated_at.desc()).all()
+        .order_by(Reel.created_at.asc()).all()
+    new_total       = len(pending_new_all)
+    new_total_pages = max(1, (new_total + per_page - 1) // per_page)
+    new_page        = min(new_page, new_total_pages)
+    new_items       = pending_new_all[(new_page - 1) * per_page: new_page * per_page]
 
-    # Augment pending returns with weight_used
-    pending_return_data = []
+    reel_widths_pending = sorted(set(int(r.reel_width) for r in pending_new_all))
+
+    # ── Send-to-production requests awaiting approval ──────────────────────────
+    pending_production_all = Reel.query.filter_by(status='pending_production')\
+        .order_by(Reel.updated_at.asc()).all()
+    prod_total       = len(pending_production_all)
+    prod_total_pages = max(1, (prod_total + per_page - 1) // per_page)
+    prod_page        = min(prod_page, prod_total_pages)
+    prod_items       = pending_production_all[(prod_page - 1) * per_page: prod_page * per_page]
+
+    # ── Return-from-production requests awaiting approval ─────────────────────
+    pending_return_all = Reel.query.filter_by(status=ReelStatus.PENDING_RETURN)\
+        .order_by(Reel.updated_at.asc()).all()
+    return_data_all = []
     for reel in pending_return_all:
         mov = ReelMovement.query.filter_by(
             reel_id=reel.id, movement_type=MovementType.PENDING_RETURN_PRODUCTION
         ).order_by(ReelMovement.timestamp.desc()).first()
-        pending_return_data.append({
-            'reel': reel,
-            'type': 'return',
-            'weight_used': mov.weight_used if mov else 0,
-            'remaining': reel.current_weight - (mov.weight_used if mov else 0),
+        return_data_all.append({
+            'reel':         reel,
+            'weight_used':  mov.weight_used if mov else 0,
+            'remaining':    reel.current_weight - (mov.weight_used if mov else 0),
             'performed_by': mov.performed_by_user.full_name if mov and mov.performed_by_user else 'Unknown'
         })
+    return_total       = len(return_data_all)
+    return_total_pages = max(1, (return_total + per_page - 1) // per_page)
+    return_page        = min(return_page, return_total_pages)
+    return_items       = return_data_all[(return_page - 1) * per_page: return_page * per_page]
 
-    # Flatten all reel items into one list for the first card
-    reel_items_all = (
-        [{'type': 'new', 'reel': r} for r in pending_new_all] +
-        [{'type': 'production', 'reel': r} for r in pending_production_all] +
-        pending_return_data
-    )
-    reel_total = len(reel_items_all)
-    reel_total_pages = max(1, (reel_total + per_page - 1) // per_page)
-    reel_page = min(reel_page, reel_total_pages)
-    reel_items = reel_items_all[(reel_page - 1) * per_page: reel_page * per_page]
+    reel_total = new_total + prod_total + return_total
 
-    # Pending master data
-    pending_md_all = PendingMasterData.query.filter_by(status='pending')\
-        .order_by(PendingMasterData.created_at.desc()).all()
-    md_total = len(pending_md_all)
-    md_total_pages = max(1, (md_total + per_page - 1) // per_page)
-    md_page = min(md_page, md_total_pages)
-    pending_md = pending_md_all[(md_page - 1) * per_page: md_page * per_page]
+    # ── Pending master data ────────────────────────────────────────────────────
+    pending_md_all  = PendingMasterData.query.filter_by(status='pending')\
+        .order_by(PendingMasterData.created_at.asc()).all()
+    md_total        = len(pending_md_all)
+    md_total_pages  = max(1, (md_total + per_page - 1) // per_page)
+    md_page         = min(md_page, md_total_pages)
+    pending_md      = pending_md_all[(md_page - 1) * per_page: md_page * per_page]
+
+    # ── Approved history ───────────────────────────────────────────────────────
+    approved_logs = AuditLog.query.filter_by(action='APPROVE', table_name='reel')\
+        .order_by(AuditLog.timestamp.desc()).limit(100).all()
+    seen_ids = set()
+    approved_items = []
+    for log in approved_logs:
+        if log.record_id and log.record_id not in seen_ids:
+            reel = Reel.query.get(log.record_id)
+            if reel:
+                approved_items.append({'reel': reel, 'approved_at': log.timestamp})
+                seen_ids.add(log.record_id)
+
+    # ── Rejected reels ─────────────────────────────────────────────────────────
+    rejected_reels = Reel.query.filter_by(status=ReelStatus.REJECTED)\
+        .order_by(Reel.updated_at.desc()).all()
 
     return render_template('approvals.html',
-                         reel_items=reel_items,
+                         new_items=new_items,
+                         new_total=new_total,
+                         new_page=new_page,
+                         new_total_pages=new_total_pages,
+                         reel_widths_pending=reel_widths_pending,
+                         prod_items=prod_items,
+                         prod_total=prod_total,
+                         prod_page=prod_page,
+                         prod_total_pages=prod_total_pages,
+                         return_items=return_items,
+                         return_total=return_total,
+                         return_page=return_page,
+                         return_total_pages=return_total_pages,
                          reel_total=reel_total,
-                         reel_page=reel_page,
-                         reel_total_pages=reel_total_pages,
                          pending_md=pending_md,
                          md_total=md_total,
                          md_page=md_page,
-                         md_total_pages=md_total_pages)
+                         md_total_pages=md_total_pages,
+                         approved_items=approved_items,
+                         rejected_reels=rejected_reels)
 
 
 @app.route('/reels/approve/<int:reel_id>', methods=['POST'])
@@ -2557,6 +2661,48 @@ def reject_reel(reel_id):
     return redirect(url_for('approvals'))
 
 
+@app.route('/reels/approve-bulk', methods=['POST'])
+@role_required('admin', 'manager')
+def approve_bulk():
+    """Bulk-approve all PENDING_APPROVAL reels matching an invoice number and/or reel size."""
+    invoice_number = request.form.get('invoice_number', '').strip()
+    reel_size = request.form.get('reel_size', '').strip()
+
+    if not invoice_number and not reel_size:
+        flash('Please enter an invoice number or select a reel size to bulk approve.', 'warning')
+        return redirect(url_for('approvals'))
+
+    query = Reel.query.filter_by(status=ReelStatus.PENDING_APPROVAL)
+    if invoice_number:
+        query = query.filter(Reel.invoice_number.ilike(f'%{invoice_number}%'))
+    if reel_size:
+        query = query.filter(Reel.reel_width == float(reel_size))
+
+    reels = query.all()
+    if not reels:
+        flash('No pending reels found matching those criteria.', 'warning')
+        return redirect(url_for('approvals'))
+
+    try:
+        for reel in reels:
+            reel.status = ReelStatus.IN_INVENTORY
+            log_audit('APPROVE', 'reel', reel.id,
+                     description=f'Bulk approved reel {reel.reel_id_number}')
+            create_notification(
+                reel.received_by,
+                'Reel Approved',
+                f'Your reel {reel.reel_id_number} has been approved and added to inventory.',
+                'reel_approved', reel.id
+            )
+        db.session.commit()
+        flash(f'{len(reels)} reel(s) approved successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error during bulk approval: {str(e)}', 'danger')
+
+    return redirect(url_for('approvals'))
+
+
 # ============================================================================
 # NOTIFICATION ROUTES
 # ============================================================================
@@ -2620,6 +2766,60 @@ def notifications_page():
                          total=total,
                          page=page,
                          total_pages=total_pages)
+
+
+@app.route('/my/notifications')
+@role_required('admin', 'manager', 'operator')
+def my_notifications():
+    """Operator's personal tracker of their own pending submissions.
+
+    Method: GET. Accessible to Operators (and admins/managers for visibility).
+    Two tabs:
+      1. Approvals  — reels and master-data suggestions the user submitted that
+                      are awaiting an approval decision.
+      2. Production — reels the user sent to production: still pending approval,
+                      and those already approved and now in production.
+    """
+    uid = session['user_id']
+
+    # ── Tab 1: pending approval items the user submitted ──────────────────
+    pending_reels = Reel.query.filter(
+        Reel.received_by == uid,
+        Reel.status.in_([ReelStatus.PENDING_APPROVAL, ReelStatus.NEEDS_REVISION])
+    ).order_by(Reel.created_at.desc()).all()
+
+    pending_master = PendingMasterData.query.filter_by(
+        submitted_by=uid, status='pending'
+    ).order_by(PendingMasterData.created_at.desc()).all()
+
+    # ── Tab 2: production items the user sent ─────────────────────────────
+    # Reels the user requested to send to production that are still pending.
+    pending_production = Reel.query.filter(
+        Reel.id.in_(
+            db.session.query(ReelMovement.reel_id).filter(
+                ReelMovement.performed_by == uid,
+                ReelMovement.movement_type == 'pending_send_production'
+            )
+        ),
+        Reel.status == 'pending_production'
+    ).order_by(Reel.updated_at.desc()).all()
+
+    # Reels the user sent that have been approved and are now in production.
+    in_production = Reel.query.filter(
+        Reel.id.in_(
+            db.session.query(ReelMovement.reel_id).filter(
+                ReelMovement.performed_by == uid,
+                ReelMovement.movement_type == MovementType.SENT_TO_PRODUCTION
+            )
+        ),
+        Reel.status == ReelStatus.IN_PRODUCTION
+    ).order_by(Reel.updated_at.desc()).all()
+
+    return render_template('operator_notifications.html',
+                         pending_reels=pending_reels,
+                         pending_master=pending_master,
+                         pending_production=pending_production,
+                         in_production=in_production)
 
 
 # ============================================================================
@@ -4241,7 +4441,12 @@ def init_db():
         # Create all tables
         db.create_all()
 
-        # Migrate: add new columns to existing tables if missing
+        # Migrate: add new columns to existing tables if missing.
+        # NOTE: db.create_all() creates missing TABLES but never adds columns to
+        # existing ones. The production startup path (wsgi.py -> init_db) does not
+        # run `flask db upgrade`, so any column added by a later Alembic migration
+        # must also be patched in here, or every Reel query will fail with
+        # "no such column" on databases created before that migration.
         import sqlalchemy
         inspector = sqlalchemy.inspect(db.engine)
         reel_columns = [col['name'] for col in inspector.get_columns('reel')]
@@ -4252,6 +4457,28 @@ def init_db():
             if 'invoice_date' not in reel_columns:
                 conn.execute(sqlalchemy.text('ALTER TABLE reel ADD COLUMN invoice_date DATE'))
                 conn.commit()
+            # operator_edit_count is NOT NULL — SQLite requires a DEFAULT when adding it.
+            if 'operator_edit_count' not in reel_columns:
+                conn.execute(sqlalchemy.text(
+                    'ALTER TABLE reel ADD COLUMN operator_edit_count INTEGER NOT NULL DEFAULT 0'))
+                conn.commit()
+            if 'rejection_reason' not in reel_columns:
+                conn.execute(sqlalchemy.text('ALTER TABLE reel ADD COLUMN rejection_reason TEXT'))
+                conn.commit()
+
+        # Startup self-check (SYSTEM_ANALYSIS_REPORT.md §6.3): log the resolved DB
+        # path and confirm the reel table carries every column the model expects.
+        # This turns a silent "no such column" failure into a loud startup warning.
+        db_path = db.engine.url.database
+        print(f"\n[startup] Database: {db_path}")
+        reel_columns = [col['name'] for col in inspector.get_columns('reel')]
+        expected_reel_columns = {c.name for c in Reel.__table__.columns}
+        missing = expected_reel_columns - set(reel_columns)
+        if missing:
+            print(f"[startup] WARNING: reel table is missing columns: {sorted(missing)}")
+            print("[startup] Reel queries will fail. Run `flask db upgrade` or check init_db().")
+        else:
+            print(f"[startup] Schema OK — reel table has all {len(expected_reel_columns)} expected columns.")
 
         # Check if any admin user exists (by role, not username)
         admin = User.query.filter_by(role='admin').first()
@@ -4358,6 +4585,10 @@ def not_found_error(error):
 
 @app.errorhandler(500)
 def internal_error(error):
+    # Log the full traceback so the real cause is diagnosable. Without this the
+    # handler silently redirects and a root cause (e.g. a missing DB column) looks
+    # like "the feature just isn't there." See SYSTEM_ANALYSIS_REPORT.md §6.2.
+    app.logger.exception('Unhandled 500 error on %s %s', request.method, request.path)
     db.session.rollback()
     flash('An internal error occurred. Please try again.', 'danger')
     if 'user_id' in session:

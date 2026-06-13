@@ -1,0 +1,19 @@
+{# Reusable UI macros — import with: {% import "_macros.html" as ui %} #}
+
+{# Render a reel status as a consistently-coloured pill badge.
+   Centralises status → (css class, label) so every page renders statuses
+   identically with the AA-tuned .reel-status-* palette. #}
+{% macro status_badge(status) -%}
+{%- set m = {
+    'in_inventory':      ('reel-status-inventory',  'In Inventory'),
+    'in_production':     ('reel-status-production',  'In Production'),
+    'consumed':          ('reel-status-consumed',   'Consumed'),
+    'pending_approval':  ('reel-status-pending',    'Pending Approval'),
+    'pending_production':('reel-status-pending',    'Pending Production'),
+    'pending_return':    ('reel-status-pending',    'Pending Return'),
+    'needs_revision':    ('reel-status-revision',   'Needs Revision'),
+    'rejected':          ('reel-status-rejected',   'Rejected')
+} -%}
+{%- set entry = m.get(status, ('reel-status-consumed', status)) -%}
+<span class="badge {{ entry[0] }}">{{ entry[1] }}</span>
+{%- endmacro %}

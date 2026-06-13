@@ -16,7 +16,15 @@
     --brand-surface-2:  #e8eef5;   /* alternate surface */
     --brand-border:     #e2e8f0;   /* card/table borders */
     --brand-text:       #1e293b;   /* primary text */
-    --brand-text-muted: #64748b;   /* muted labels */
+    --brand-text-muted: #556472;   /* muted labels — AA-compliant (5.5:1 on surface) */
+    --brand-accent-text:#b45309;   /* darker amber for text/links — AA on white (4.9:1) */
+    --focus-ring:       #2563eb;   /* visible keyboard focus colour */
+
+    /* Type scale — 4 steps */
+    --text-xs:   0.75rem;    /* 12px — table headers, badge labels */
+    --text-sm:   0.875rem;   /* 14px — table body, form fields, buttons */
+    --text-base: 0.9375rem;  /* 15px — body copy */
+    --text-lg:   1.125rem;   /* 18px — card sub-headings */
 
     /* Keep semantic colors */
     --success-color: #198754;
@@ -37,7 +45,7 @@ body {
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
-    font-size: 0.9375rem;
+    font-size: var(--text-base);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -93,11 +101,12 @@ main {
 }
 
 .nav-link:hover::after,
+.nav-link:focus-visible::after,
 .nav-link.active::after {
     transform: scaleX(1);
 }
 
-.nav-link.active {
+.navbar .nav-link.active {
     font-weight: 600;
     color: #fff !important;
 }
@@ -201,6 +210,7 @@ main hr {
     font-weight: 700;
     letter-spacing: -1px;
     margin: 0;
+    font-variant-numeric: tabular-nums;
 }
 
 .card h6 {
@@ -231,7 +241,8 @@ main hr {
 
 .table {
     margin-bottom: 0;
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;  /* aligns weight/GSM digits in columns */
 }
 
 .table thead th {
@@ -355,8 +366,8 @@ main hr {
 .btn-sm.btn-info,
 .btn-sm.btn-warning,
 .btn-sm.btn-danger {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -620,7 +631,8 @@ canvas {
     font-size: 0.85rem;
 }
 .reel-id-link:hover {
-    color: var(--brand-accent);
+    color: var(--brand-accent-text);
+    text-decoration: underline;
 }
 
 /* GSM badge — neutral slate pill */
@@ -704,6 +716,59 @@ canvas {
     background-color: transparent;
     color: rgba(255,255,255,0.35);
     border-color: rgba(255,255,255,0.15);
+}
+
+/* ============================================================================
+   ACCESSIBILITY — visible keyboard focus (WCAG 2.4.7)
+   ============================================================================ */
+
+/* A clear, consistent focus ring for keyboard users on every interactive element.
+   Uses :focus-visible so mouse clicks don't show the ring, only keyboard nav. */
+a:focus-visible,
+.btn:focus-visible,
+.nav-link:focus-visible,
+.dropdown-item:focus-visible,
+.page-link:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+/* On the dark navbar, use a light ring so it stays visible against navy. */
+.navbar .nav-link:focus-visible,
+.navbar .navbar-brand:focus-visible,
+.navbar .dropdown-toggle:focus-visible {
+    outline-color: #fff;
+}
+
+/* Skip the box-shadow-only focus on inputs in favour of the outline ring,
+   but keep the soft inner glow for visual continuity. */
+.form-control:focus-visible,
+.form-select:focus-visible {
+    outline-offset: 0;
+}
+
+/* ============================================================================
+   ACCESSIBILITY — reduced motion (WCAG 2.3.3)
+   ============================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+    .btn:hover {
+        transform: none;
+    }
 }
 
 /* ============================================================================
