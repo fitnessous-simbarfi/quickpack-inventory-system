@@ -2426,7 +2426,10 @@ def approvals():
     prod_page   = request.args.get('prod_page',   1, type=int)
     return_page = request.args.get('return_page', 1, type=int)
     md_page     = request.args.get('md_page',     1, type=int)
-    per_page = 10
+    app_page    = request.args.get('app_page',    1, type=int)
+    rej_page    = request.args.get('rej_page',    1, type=int)
+    per_page     = 10
+    app_per_page = 20
     invoice_filter = request.args.get('invoice_filter', '').strip().lower()
 
     # ── New reels awaiting first approval ─────────────────────────────────────
@@ -2487,19 +2490,27 @@ def approvals():
 
     # ── Approved history ───────────────────────────────────────────────────────
     approved_logs = AuditLog.query.filter_by(action='APPROVE', table_name='reel')\
-        .order_by(AuditLog.timestamp.desc()).limit(100).all()
+        .order_by(AuditLog.timestamp.desc()).all()
     seen_ids = set()
-    approved_items = []
+    approved_items_all = []
     for log in approved_logs:
         if log.record_id and log.record_id not in seen_ids:
             reel = Reel.query.get(log.record_id)
             if reel:
-                approved_items.append({'reel': reel, 'approved_at': log.timestamp})
+                approved_items_all.append({'reel': reel, 'approved_at': log.timestamp})
                 seen_ids.add(log.record_id)
+    app_total       = len(approved_items_all)
+    app_total_pages = max(1, (app_total + app_per_page - 1) // app_per_page)
+    app_page        = min(app_page, app_total_pages)
+    approved_items  = approved_items_all[(app_page - 1) * app_per_page: app_page * app_per_page]
 
     # ── Rejected reels ─────────────────────────────────────────────────────────
-    rejected_reels = Reel.query.filter_by(status=ReelStatus.REJECTED)\
+    rejected_all    = Reel.query.filter_by(status=ReelStatus.REJECTED)\
         .order_by(Reel.updated_at.desc()).all()
+    rej_total       = len(rejected_all)
+    rej_total_pages = max(1, (rej_total + app_per_page - 1) // app_per_page)
+    rej_page        = min(rej_page, rej_total_pages)
+    rejected_reels  = rejected_all[(rej_page - 1) * app_per_page: rej_page * app_per_page]
 
     return render_template('approvals.html',
                          new_items=new_items,
@@ -2521,7 +2532,13 @@ def approvals():
                          md_page=md_page,
                          md_total_pages=md_total_pages,
                          approved_items=approved_items,
-                         rejected_reels=rejected_reels)
+                         app_total=app_total,
+                         app_page=app_page,
+                         app_total_pages=app_total_pages,
+                         rejected_reels=rejected_reels,
+                         rej_total=rej_total,
+                         rej_page=rej_page,
+                         rej_total_pages=rej_total_pages)
 
 
 @app.route('/reels/approve/<int:reel_id>', methods=['POST'])

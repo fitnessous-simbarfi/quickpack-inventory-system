@@ -33,14 +33,14 @@
         <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approvedPane"
                 type="button" role="tab">
             <i class="bi bi-check-circle"></i> Approved
-            <span class="badge bg-success ms-1">{{ approved_items|length }}</span>
+            <span class="badge bg-success ms-1">{{ app_total }}</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="rejected-tab" data-bs-toggle="tab" data-bs-target="#rejectedPane"
                 type="button" role="tab">
             <i class="bi bi-x-circle"></i> Rejected
-            <span class="badge bg-danger ms-1">{{ rejected_reels|length }}</span>
+            <span class="badge bg-danger ms-1">{{ rej_total }}</span>
         </button>
     </li>
 </ul>
@@ -506,7 +506,7 @@
     <div class="card shadow-sm">
         <div class="card-header bg-success text-white">
             <i class="bi bi-check-circle"></i> Recently Approved Reels
-            <span class="badge bg-white text-success ms-1">{{ approved_items|length }}</span>
+            <span class="badge bg-white text-success ms-1">{{ app_total }}</span>
         </div>
         {% if approved_items %}
         <div class="card-body p-0">
@@ -556,6 +556,16 @@
                 </table>
             </div>
         </div>
+        {% if app_total_pages > 1 %}
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+            <small class="text-muted">{{ app_total }} reels · page {{ app_page }} of {{ app_total_pages }}</small>
+            <nav><ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if app_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page-1, rej_page=rej_page, main_tab='approved') }}">‹</a></li>
+                {% for p in range(1, app_total_pages + 1) %}<li class="page-item {% if p == app_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=p, rej_page=rej_page, main_tab='approved') }}">{{ p }}</a></li>{% endfor %}
+                <li class="page-item {% if app_page == app_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page+1, rej_page=rej_page, main_tab='approved') }}">›</a></li>
+            </ul></nav>
+        </div>
+        {% endif %}
         {% else %}
         <div class="card-body text-center text-muted py-5">
             <i class="bi bi-check-circle display-6 d-block mb-2"></i>
@@ -571,7 +581,7 @@
     <div class="card shadow-sm">
         <div class="card-header bg-danger text-white">
             <i class="bi bi-x-circle"></i> Rejected Reels
-            <span class="badge bg-white text-danger ms-1">{{ rejected_reels|length }}</span>
+            <span class="badge bg-white text-danger ms-1">{{ rej_total }}</span>
         </div>
         {% if rejected_reels %}
         <div class="card-body p-0">
@@ -613,6 +623,16 @@
                 </table>
             </div>
         </div>
+        {% if rej_total_pages > 1 %}
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+            <small class="text-muted">{{ rej_total }} reels · page {{ rej_page }} of {{ rej_total_pages }}</small>
+            <nav><ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if rej_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page, rej_page=rej_page-1, main_tab='rejected') }}">‹</a></li>
+                {% for p in range(1, rej_total_pages + 1) %}<li class="page-item {% if p == rej_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page, rej_page=p, main_tab='rejected') }}">{{ p }}</a></li>{% endfor %}
+                <li class="page-item {% if rej_page == rej_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page, rej_page=rej_page+1, main_tab='rejected') }}">›</a></li>
+            </ul></nav>
+        </div>
+        {% endif %}
         {% else %}
         <div class="card-body text-center text-muted py-5">
             <i class="bi bi-x-circle display-6 d-block mb-2"></i>
@@ -713,8 +733,16 @@ function toggleSection(bodyId, chevronId) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    // Restore active sub-tab from URL ?tab= param so pagination keeps you on the right tab
     var params = new URLSearchParams(window.location.search);
+
+    // Restore active main tab (Pending / Approved / Rejected) from ?main_tab=
+    var mainTab = params.get('main_tab');
+    if (mainTab) {
+        var mainBtn = document.querySelector('[data-bs-target="#' + mainTab + 'Pane"]');
+        if (mainBtn) { new bootstrap.Tab(mainBtn).show(); }
+    }
+
+    // Restore active sub-tab inside Pending from ?tab=
     var activeTab = params.get('tab');
     if (activeTab) {
         var btn = document.querySelector('#pendingSubTabs button[data-subtab="' + activeTab + '"]');
