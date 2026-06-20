@@ -7,7 +7,7 @@ GitHub commit references for traceability.
 
 ## 2026-06-20
 
-**Commits:** `bd3c802`, `8465514`, `5ff0f7f`, `9f1fc1d`, `6e08d80`, `8f422fc`, `5e0223e`, `b721285`
+**Commits:** `bd3c802`, `8465514`, `5ff0f7f`, `9f1fc1d`, `6e08d80`, `8f422fc`, `5e0223e`, `b721285`, `de13bf4`
 
 ### 1. Bulk approve reels by invoice number
 Managers can now type an invoice number in the Approvals page and instantly see all matching reels across every page — not just the current page. Select all or pick individual reels, then approve the whole batch in one click.
@@ -36,6 +36,9 @@ All four sections on the Operator Notifications page can now be collapsed and ex
 ### 9. Weight columns now show kg (not tonnes)
 All reports, tables, and charts were labelled with `(t)` implying tonnes. The values have always been in kilograms. Labels corrected to `(kg)` across all pages — no data changed.
 
+### 10. Search by Reel ID in Inventory
+A Reel ID search box has been added to the Filters section on the Inventory page. Type any part of a reel ID to find matching reels instantly. Works alongside all other filters (vendor, status, date, etc.).
+
 ---
 
 ## 2026-06-13
@@ -63,5 +66,5 @@ All reports, tables, and charts were labelled with `(t)` implying tonnes. The va
 
 ---
 
-*Last updated: 2026-06-20 by Claude Sonnet 4.6*  
+*Last updated: 2026-06-20 (10 changes) by Claude Sonnet 4.6*  
 *Repository: https://github.com/fitnessous-simbarfi/quickpack-inventory-system*
