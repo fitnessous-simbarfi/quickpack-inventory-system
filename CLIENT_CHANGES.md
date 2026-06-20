@@ -5,6 +5,25 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-06-20 (Session 6)
+
+### 1. Add Reel form — invoice number and invoice date made mandatory
+**Commits:** `5e0223e`  
+**Files:** `app.py`, `templates/add_reel.html`
+
+**Problem:** Operators could submit a reel without an invoice number or invoice
+date, leaving those fields as NULL in the database with no traceability.
+
+**Fix:**
+- Both fields now have `required` in HTML (browser blocks empty submissions)
+  and a red asterisk on the label to signal they are mandatory.
+- Server-side validation added in the `add_reel()` POST handler: if either
+  field is empty after stripping whitespace, the form is rejected with a clear
+  flash error message and the operator is returned to the form. This prevents
+  bypass via browser dev tools or direct HTTP calls.
+
+---
+
 ## 2026-06-20 (Session 5)
 
 ### 1. Approvals page — pagination for Approved and Rejected tabs
@@ -254,5 +273,5 @@ batches of pending items.
 
 ---
 
-*Last updated: 2026-06-20 (Session 5) by Claude Sonnet 4.6*  
+*Last updated: 2026-06-20 (Session 6) by Claude Sonnet 4.6*  
 *Repository: https://github.com/fitnessous-simbarfi/quickpack-inventory-system*
