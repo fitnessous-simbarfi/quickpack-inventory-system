@@ -2426,16 +2426,26 @@ def approvals():
     return_page = request.args.get('return_page', 1, type=int)
     md_page     = request.args.get('md_page',     1, type=int)
     per_page = 10
+    invoice_filter = request.args.get('invoice_filter', '').strip().lower()
 
     # ── New reels awaiting first approval ─────────────────────────────────────
     pending_new_all = Reel.query.filter_by(status=ReelStatus.PENDING_APPROVAL)\
         .order_by(Reel.created_at.asc()).all()
-    new_total       = len(pending_new_all)
-    new_total_pages = max(1, (new_total + per_page - 1) // per_page)
-    new_page        = min(new_page, new_total_pages)
-    new_items       = pending_new_all[(new_page - 1) * per_page: new_page * per_page]
 
-    reel_widths_pending = sorted(set(int(r.reel_width) for r in pending_new_all))
+    if invoice_filter:
+        pending_new_all = [r for r in pending_new_all
+                           if invoice_filter in (r.invoice_number or '').lower()]
+
+    new_total = len(pending_new_all)
+
+    if invoice_filter:
+        new_items       = pending_new_all
+        new_page        = 1
+        new_total_pages = 1
+    else:
+        new_total_pages = max(1, (new_total + per_page - 1) // per_page)
+        new_page        = min(new_page, new_total_pages)
+        new_items       = pending_new_all[(new_page - 1) * per_page: new_page * per_page]
 
     # ── Send-to-production requests awaiting approval ──────────────────────────
     pending_production_all = Reel.query.filter_by(status='pending_production')\
@@ -2495,7 +2505,7 @@ def approvals():
                          new_total=new_total,
                          new_page=new_page,
                          new_total_pages=new_total_pages,
-                         reel_widths_pending=reel_widths_pending,
+                         invoice_filter=invoice_filter,
                          prod_items=prod_items,
                          prod_total=prod_total,
                          prod_page=prod_page,

@@ -98,32 +98,26 @@
         {% if new_total > 0 %}
         <!-- Bulk Approve -->
         <div class="card mb-3 border-success">
-            <div class="card-header bg-success text-white d-flex align-items-center justify-content-between"
-                 style="cursor:pointer" onclick="toggleSection('bulkBody','bulkChevron')">
+            <div class="card-header bg-success text-white d-flex align-items-center">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi bi-lightning-charge"></i>
-                    <strong>Bulk Approve by Invoice / Reel Size</strong>
+                    <strong>Bulk Approve by Invoice</strong>
                 </div>
-                <i class="bi bi-chevron-down" id="bulkChevron" style="transition:transform 0.25s"></i>
             </div>
-            <div id="bulkBody" style="display:none;">
+            <div>
                 <div class="card-body">
                     <form method="POST" action="{{ url_for('approve_bulk') }}"
-                          onsubmit="return confirm('Approve ALL pending new reels matching these criteria?');">
+                          onsubmit="return confirm('Approve ALL pending new reels matching this invoice?');">
                         <input type="hidden" name="tab" value="new">
                         <div class="row g-3 align-items-end">
-                            <div class="col-md-4">
+                            <div class="col-md-5">
                                 <label class="form-label">Invoice Number</label>
-                                <input type="text" class="form-control" name="invoice_number" placeholder="e.g. INV-2024-001">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">Reel Size (mm)</label>
-                                <select class="form-select" name="reel_size">
-                                    <option value="">Any size</option>
-                                    {% for w in reel_widths_pending %}
-                                    <option value="{{ w }}">{{ w }} mm</option>
-                                    {% endfor %}
-                                </select>
+                                <input type="text" class="form-control" name="invoice_number"
+                                       id="bulkInvoiceInput" placeholder="e.g. INV-2024-001"
+                                       value="{{ invoice_filter }}"
+                                       onkeydown="if(event.key==='Enter'){event.preventDefault();applyInvoiceFilter();}"
+                                       onblur="applyInvoiceFilter()"
+                                       autocomplete="off">
                             </div>
                             <div class="col-md-auto">
                                 <button type="submit" class="btn btn-success">
@@ -131,7 +125,7 @@
                                 </button>
                             </div>
                         </div>
-                        <div class="form-text mt-2">At least one field required.</div>
+                        <div class="form-text mt-2">Invoice number required.</div>
                     </form>
                 </div>
             </div>
@@ -152,23 +146,34 @@
                         <i class="bi bi-check2-all"></i> Approve Selected
                         <span class="badge bg-white text-success ms-1" id="newSelCount">0</span>
                     </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="deselectAllNew" disabled
+                            onclick="deselectAll('newCheck', 'selectAllNew', 'approveSelectedNew', 'newSelCount', 'deselectAllNew')">
+                        <i class="bi bi-x-square"></i> Deselect All
+                    </button>
                 </div>
+                {% if invoice_filter %}
+                <div class="px-3 py-1 small text-muted border-bottom bg-light">
+                    <i class="bi bi-funnel-fill text-primary"></i>
+                    <strong>{{ new_total }}</strong> reel(s) match
+                    <span class="badge bg-secondary ms-1">Invoice: {{ invoice_filter }}</span>
+                    &mdash; <a href="{{ url_for('approvals', tab='new') }}">Clear filter</a>
+                </div>
+                {% endif %}
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th class="ps-3" style="width:36px"><input type="checkbox" id="selectAllNew" title="Select all"
-                                    onchange="toggleAll('newCheck', 'selectAllNew', 'approveSelectedNew', 'newSelCount')"></th>
                                 <th>Reel ID</th><th>Vendor</th><th>Material</th>
                                 <th>GSM</th><th>Width</th><th>Invoice</th>
-                                <th>Weight (kg)</th><th>Submitted By</th><th>Date</th><th>Actions</th>
+                                <th>Weight (kg)</th><th>Submitted By</th><th>Date</th>
+                                <th>Actions <input type="checkbox" id="selectAllNew" title="Select all" class="ms-1"
+                                    onchange="toggleAll('newCheck', 'selectAllNew', 'approveSelectedNew', 'newSelCount')"></th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for reel in new_items %}
-                            <tr>
-                                <td class="ps-3"><input type="checkbox" class="newCheck reel-checkbox" value="{{ reel.id }}"
-                                    onchange="updateSelCount('newCheck', 'approveSelectedNew', 'newSelCount')"></td>
+                            <tr data-invoice="{{ (reel.invoice_number or '')|lower }}"
+                                data-width="{{ reel.reel_width|int }}">
                                 <td><a href="{{ url_for('reel_detail', reel_id=reel.id, ref='approvals') }}" class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a></td>
                                 <td>{{ reel.vendor.name }}</td>
                                 <td>{{ reel.material_type.name }}</td>
@@ -179,7 +184,10 @@
                                 <td>{{ reel.received_by_user.full_name if reel.received_by_user else '—' }}</td>
                                 <td class="text-muted small">{{ reel.created_at.strftime('%d %b %Y') }}</td>
                                 <td>
-                                    <div class="d-flex gap-1 flex-wrap">
+                                    <div class="d-flex gap-1 align-items-center flex-wrap">
+                                        <input type="checkbox" class="newCheck reel-checkbox" value="{{ reel.id }}"
+                                            title="Select for bulk approve"
+                                            onchange="updateSelCount('newCheck', 'approveSelectedNew', 'newSelCount')">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
                                             <input type="hidden" name="tab" value="new">
                                             <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
@@ -252,23 +260,25 @@
                         <i class="bi bi-check2-all"></i> Approve Selected
                         <span class="badge bg-white text-success ms-1" id="prodSelCount">0</span>
                     </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="deselectAllProd" disabled
+                            onclick="deselectAll('prodCheck', 'selectAllProd', 'approveSelectedProd', 'prodSelCount', 'deselectAllProd')">
+                        <i class="bi bi-x-square"></i> Deselect All
+                    </button>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th class="ps-3" style="width:36px"><input type="checkbox" id="selectAllProd" title="Select all"
-                                    onchange="toggleAll('prodCheck', 'selectAllProd', 'approveSelectedProd', 'prodSelCount')"></th>
                                 <th>Reel ID</th><th>Vendor</th><th>Material</th>
                                 <th>GSM</th><th>Width</th><th>Invoice</th>
-                                <th>Weight (kg)</th><th>Requested By</th><th>Requested</th><th>Actions</th>
+                                <th>Weight (kg)</th><th>Requested By</th><th>Requested</th>
+                                <th>Actions <input type="checkbox" id="selectAllProd" title="Select all" class="ms-1"
+                                    onchange="toggleAll('prodCheck', 'selectAllProd', 'approveSelectedProd', 'prodSelCount')"></th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for reel in prod_items %}
                             <tr>
-                                <td class="ps-3"><input type="checkbox" class="prodCheck reel-checkbox" value="{{ reel.id }}"
-                                    onchange="updateSelCount('prodCheck', 'approveSelectedProd', 'prodSelCount')"></td>
                                 <td><a href="{{ url_for('reel_detail', reel_id=reel.id, ref='approvals') }}" class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a></td>
                                 <td>{{ reel.vendor.name }}</td>
                                 <td>{{ reel.material_type.name }}</td>
@@ -279,7 +289,10 @@
                                 <td>{{ reel.received_by_user.full_name if reel.received_by_user else '—' }}</td>
                                 <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') if reel.updated_at else '—' }}</td>
                                 <td>
-                                    <div class="d-flex gap-1 flex-wrap">
+                                    <div class="d-flex gap-1 align-items-center flex-wrap">
+                                        <input type="checkbox" class="prodCheck reel-checkbox" value="{{ reel.id }}"
+                                            title="Select for bulk approve"
+                                            onchange="updateSelCount('prodCheck', 'approveSelectedProd', 'prodSelCount')">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
                                             <input type="hidden" name="tab" value="prod">
                                             <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
@@ -337,25 +350,27 @@
                         <i class="bi bi-check2-all"></i> Approve Selected
                         <span class="badge bg-white text-success ms-1" id="returnSelCount">0</span>
                     </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="deselectAllReturn" disabled
+                            onclick="deselectAll('returnCheck', 'selectAllReturn', 'approveSelectedReturn', 'returnSelCount', 'deselectAllReturn')">
+                        <i class="bi bi-x-square"></i> Deselect All
+                    </button>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th class="ps-3" style="width:36px"><input type="checkbox" id="selectAllReturn" title="Select all"
-                                    onchange="toggleAll('returnCheck', 'selectAllReturn', 'approveSelectedReturn', 'returnSelCount')"></th>
                                 <th>Reel ID</th><th>Vendor</th><th>Material</th>
                                 <th>GSM</th><th>Width</th>
                                 <th>Weight Used (kg)</th><th>Remaining (kg)</th>
-                                <th>Performed By</th><th>Requested</th><th>Actions</th>
+                                <th>Performed By</th><th>Requested</th>
+                                <th>Actions <input type="checkbox" id="selectAllReturn" title="Select all" class="ms-1"
+                                    onchange="toggleAll('returnCheck', 'selectAllReturn', 'approveSelectedReturn', 'returnSelCount')"></th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for item in return_items %}
                             {% set reel = item.reel %}
                             <tr>
-                                <td class="ps-3"><input type="checkbox" class="returnCheck reel-checkbox" value="{{ reel.id }}"
-                                    onchange="updateSelCount('returnCheck', 'approveSelectedReturn', 'returnSelCount')"></td>
                                 <td><a href="{{ url_for('reel_detail', reel_id=reel.id, ref='approvals') }}" class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a></td>
                                 <td>{{ reel.vendor.name }}</td>
                                 <td>{{ reel.material_type.name }}</td>
@@ -366,7 +381,10 @@
                                 <td>{{ item.performed_by }}</td>
                                 <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') if reel.updated_at else '—' }}</td>
                                 <td>
-                                    <div class="d-flex gap-1 flex-wrap">
+                                    <div class="d-flex gap-1 align-items-center flex-wrap">
+                                        <input type="checkbox" class="returnCheck reel-checkbox" value="{{ reel.id }}"
+                                            title="Select for bulk approve"
+                                            onchange="updateSelCount('returnCheck', 'approveSelectedReturn', 'returnSelCount')">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
                                             <input type="hidden" name="tab" value="return">
                                             <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
@@ -613,7 +631,7 @@
 function toggleAll(cls, selectAllId, btnId, countId) {
     var checked = document.getElementById(selectAllId).checked;
     document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = checked; });
-    updateSelCount(cls, btnId, countId);
+    updateSelCount(cls, btnId, countId);  // handles approve + deselect button state
 }
 
 function updateSelCount(cls, btnId, countId) {
@@ -621,6 +639,10 @@ function updateSelCount(cls, btnId, countId) {
     var n = document.querySelectorAll('.' + cls + ':checked').length;
     document.getElementById(countId).textContent = n;
     document.getElementById(btnId).disabled = (n === 0);
+    // enable/disable the matching Deselect All button
+    var deselId = btnId.replace('approveSelected', 'deselectAll');
+    var deselBtn = document.getElementById(deselId);
+    if (deselBtn) deselBtn.disabled = (n === 0);
     var selAll = document.getElementById(
         cls === 'newCheck' ? 'selectAllNew' : cls === 'prodCheck' ? 'selectAllProd' : 'selectAllReturn'
     );
@@ -628,6 +650,15 @@ function updateSelCount(cls, btnId, countId) {
         selAll.indeterminate = n > 0 && n < all.length;
         selAll.checked = all.length > 0 && n === all.length;
     }
+}
+
+function deselectAll(cls, selectAllId, approveBtnId, countId, deselectBtnId) {
+    document.querySelectorAll('.' + cls).forEach(function(cb) { cb.checked = false; });
+    document.getElementById(countId).textContent = '0';
+    document.getElementById(approveBtnId).disabled = true;
+    document.getElementById(deselectBtnId).disabled = true;
+    var selAll = document.getElementById(selectAllId);
+    if (selAll) { selAll.checked = false; selAll.indeterminate = false; }
 }
 
 function submitSelected(tab, cls) {
@@ -649,6 +680,20 @@ function submitSelected(tab, cls) {
     form.submit();
 }
 
+// ── Invoice filter — fires on Enter or blur (not on every keystroke) ─────
+function applyInvoiceFilter() {
+    var val     = (document.getElementById('bulkInvoiceInput').value || '').trim();
+    var current = '{{ invoice_filter }}';
+    if (val === current) return;   // nothing changed — skip reload
+    var url = new URL(window.location.href);
+    url.searchParams.set('tab', 'new');
+    url.searchParams.delete('new_page');
+    if (val) { url.searchParams.set('invoice_filter', val); }
+    else      { url.searchParams.delete('invoice_filter'); }
+    window.location.href = url.toString();
+}
+
+
 // ── Bulk-approve section toggle ───────────────────────────────────────────
 function toggleSection(bodyId, chevronId) {
     var body = document.getElementById(bodyId);
@@ -667,6 +712,13 @@ document.addEventListener('DOMContentLoaded', function () {
     if (activeTab) {
         var btn = document.querySelector('#pendingSubTabs button[data-subtab="' + activeTab + '"]');
         if (btn) { new bootstrap.Tab(btn).show(); }
+    }
+
+    // After a filter redirect, restore focus to the invoice input at end of value
+    var inv = document.getElementById('bulkInvoiceInput');
+    if (inv && params.get('invoice_filter')) {
+        inv.focus();
+        inv.setSelectionRange(inv.value.length, inv.value.length);
     }
 });
 </script>
