@@ -2518,10 +2518,11 @@ def approvals():
 def approve_reel(reel_id):
     """Approve a pending reel, production send, or production return"""
     reel = Reel.query.get_or_404(reel_id)
+    tab = request.form.get('tab', 'new')
 
     if reel.status not in (ReelStatus.PENDING_APPROVAL, 'pending_production', ReelStatus.PENDING_RETURN):
         flash('Reel is not pending approval.', 'warning')
-        return redirect(url_for('approvals'))
+        return redirect(url_for('approvals', tab=tab))
 
     try:
         if reel.status == ReelStatus.PENDING_APPROVAL:
@@ -2587,7 +2588,7 @@ def approve_reel(reel_id):
         db.session.rollback()
         flash(f'Error approving reel: {str(e)}', 'danger')
 
-    return redirect(url_for('approvals'))
+    return redirect(url_for('approvals', tab=tab))
 
 
 @app.route('/reels/reject/<int:reel_id>', methods=['POST'])
@@ -2595,10 +2596,11 @@ def approve_reel(reel_id):
 def reject_reel(reel_id):
     """Reject a pending action"""
     reel = Reel.query.get_or_404(reel_id)
+    tab = request.form.get('tab', 'new')
 
     if reel.status not in (ReelStatus.PENDING_APPROVAL, 'pending_production', ReelStatus.PENDING_RETURN):
         flash('Reel is not pending approval.', 'warning')
-        return redirect(url_for('approvals'))
+        return redirect(url_for('approvals', tab=tab))
 
     try:
         reason = request.form.get('rejection_reason', '').strip()
@@ -2658,7 +2660,7 @@ def reject_reel(reel_id):
         db.session.rollback()
         flash(f'Error rejecting: {str(e)}', 'danger')
 
-    return redirect(url_for('approvals'))
+    return redirect(url_for('approvals', tab=tab))
 
 
 @app.route('/reels/approve-bulk', methods=['POST'])
@@ -2667,10 +2669,11 @@ def approve_bulk():
     """Bulk-approve all PENDING_APPROVAL reels matching an invoice number and/or reel size."""
     invoice_number = request.form.get('invoice_number', '').strip()
     reel_size = request.form.get('reel_size', '').strip()
+    tab = request.form.get('tab', 'new')
 
     if not invoice_number and not reel_size:
         flash('Please enter an invoice number or select a reel size to bulk approve.', 'warning')
-        return redirect(url_for('approvals'))
+        return redirect(url_for('approvals', tab=tab))
 
     query = Reel.query.filter_by(status=ReelStatus.PENDING_APPROVAL)
     if invoice_number:
@@ -2681,7 +2684,7 @@ def approve_bulk():
     reels = query.all()
     if not reels:
         flash('No pending reels found matching those criteria.', 'warning')
-        return redirect(url_for('approvals'))
+        return redirect(url_for('approvals', tab=tab))
 
     try:
         for reel in reels:
@@ -2700,7 +2703,7 @@ def approve_bulk():
         db.session.rollback()
         flash(f'Error during bulk approval: {str(e)}', 'danger')
 
-    return redirect(url_for('approvals'))
+    return redirect(url_for('approvals', tab=tab))
 
 
 # ============================================================================
@@ -2779,22 +2782,23 @@ def my_notifications():
                       are awaiting an approval decision.
       2. Production — reels the user sent to production: still pending approval,
                       and those already approved and now in production.
+    Each section is independently paginated via pr_page/pm_page/ip_page/pp_page params.
     """
     uid = session['user_id']
+    per_page = 10
 
     # ── Tab 1: pending approval items the user submitted ──────────────────
-    pending_reels = Reel.query.filter(
+    all_pending_reels = Reel.query.filter(
         Reel.received_by == uid,
         Reel.status.in_([ReelStatus.PENDING_APPROVAL, ReelStatus.NEEDS_REVISION])
     ).order_by(Reel.created_at.desc()).all()
 
-    pending_master = PendingMasterData.query.filter_by(
+    all_pending_master = PendingMasterData.query.filter_by(
         submitted_by=uid, status='pending'
     ).order_by(PendingMasterData.created_at.desc()).all()
 
     # ── Tab 2: production items the user sent ─────────────────────────────
-    # Reels the user requested to send to production that are still pending.
-    pending_production = Reel.query.filter(
+    all_pending_production = Reel.query.filter(
         Reel.id.in_(
             db.session.query(ReelMovement.reel_id).filter(
                 ReelMovement.performed_by == uid,
@@ -2804,8 +2808,7 @@ def my_notifications():
         Reel.status == 'pending_production'
     ).order_by(Reel.updated_at.desc()).all()
 
-    # Reels the user sent that have been approved and are now in production.
-    in_production = Reel.query.filter(
+    all_in_production = Reel.query.filter(
         Reel.id.in_(
             db.session.query(ReelMovement.reel_id).filter(
                 ReelMovement.performed_by == uid,
@@ -2815,11 +2818,36 @@ def my_notifications():
         Reel.status == ReelStatus.IN_PRODUCTION
     ).order_by(Reel.updated_at.desc()).all()
 
+    # ── Pagination ────────────────────────────────────────────────────────
+    pr_total = len(all_pending_reels)
+    pm_total = len(all_pending_master)
+    ip_total = len(all_in_production)
+    pp_total = len(all_pending_production)
+
+    pr_total_pages = max(1, (pr_total + per_page - 1) // per_page)
+    pm_total_pages = max(1, (pm_total + per_page - 1) // per_page)
+    ip_total_pages = max(1, (ip_total + per_page - 1) // per_page)
+    pp_total_pages = max(1, (pp_total + per_page - 1) // per_page)
+
+    pr_page = min(max(1, request.args.get('pr_page', 1, type=int)), pr_total_pages)
+    pm_page = min(max(1, request.args.get('pm_page', 1, type=int)), pm_total_pages)
+    ip_page = min(max(1, request.args.get('ip_page', 1, type=int)), ip_total_pages)
+    pp_page = min(max(1, request.args.get('pp_page', 1, type=int)), pp_total_pages)
+
+    pending_reels      = all_pending_reels     [(pr_page - 1) * per_page : pr_page * per_page]
+    pending_master     = all_pending_master    [(pm_page - 1) * per_page : pm_page * per_page]
+    in_production      = all_in_production     [(ip_page - 1) * per_page : ip_page * per_page]
+    pending_production = all_pending_production[(pp_page - 1) * per_page : pp_page * per_page]
+
     return render_template('operator_notifications.html',
                          pending_reels=pending_reels,
+                         pr_total=pr_total, pr_page=pr_page, pr_total_pages=pr_total_pages,
                          pending_master=pending_master,
+                         pm_total=pm_total, pm_page=pm_page, pm_total_pages=pm_total_pages,
+                         in_production=in_production,
+                         ip_total=ip_total, ip_page=ip_page, ip_total_pages=ip_total_pages,
                          pending_production=pending_production,
-                         in_production=in_production)
+                         pp_total=pp_total, pp_page=pp_page, pp_total_pages=pp_total_pages)
 
 
 # ============================================================================
@@ -2919,10 +2947,11 @@ def my_suggestions():
 def approve_master_data(suggestion_id):
     """Approve a pending master data suggestion and create the real record."""
     suggestion = PendingMasterData.query.get_or_404(suggestion_id)
+    tab = request.form.get('tab', 'md')
 
     if suggestion.status != 'pending':
         flash('This suggestion has already been reviewed.', 'warning')
-        return redirect(url_for('approvals'))
+        return redirect(url_for('approvals', tab=tab))
 
     try:
         suggestion.status = 'approved'
@@ -2964,7 +2993,7 @@ def approve_master_data(suggestion_id):
         db.session.rollback()
         flash(f'Error approving suggestion: {str(e)}', 'danger')
 
-    return redirect(url_for('approvals'))
+    return redirect(url_for('approvals', tab=tab))
 
 
 @app.route('/master-data/reject/<int:suggestion_id>', methods=['POST'])
@@ -2972,10 +3001,11 @@ def approve_master_data(suggestion_id):
 def reject_master_data(suggestion_id):
     """Reject a pending master data suggestion."""
     suggestion = PendingMasterData.query.get_or_404(suggestion_id)
+    tab = request.form.get('tab', 'md')
 
     if suggestion.status != 'pending':
         flash('This suggestion has already been reviewed.', 'warning')
-        return redirect(url_for('approvals'))
+        return redirect(url_for('approvals', tab=tab))
 
     try:
         reason = request.form.get('rejection_reason', '').strip()
@@ -3002,7 +3032,7 @@ def reject_master_data(suggestion_id):
         db.session.rollback()
         flash(f'Error rejecting suggestion: {str(e)}', 'danger')
 
-    return redirect(url_for('approvals'))
+    return redirect(url_for('approvals', tab=tab))
 
 
 @app.route('/reels/revisit/<int:reel_id>', methods=['POST'])
@@ -3010,10 +3040,11 @@ def reject_master_data(suggestion_id):
 def revisit_reel(reel_id):
     """Return a pending reel to the operator for corrections, preserving the record."""
     reel = Reel.query.get_or_404(reel_id)
+    tab = request.form.get('tab', 'new')
 
     if reel.status != ReelStatus.PENDING_APPROVAL:
         flash('Only new reels in pending approval can be sent back for revision.', 'warning')
-        return redirect(url_for('approvals'))
+        return redirect(url_for('approvals', tab=tab))
 
     try:
         reason = request.form.get('revisit_reason', '').strip()
@@ -3034,7 +3065,7 @@ def revisit_reel(reel_id):
         db.session.rollback()
         flash(f'Error sending reel for revision: {str(e)}', 'danger')
 
-    return redirect(url_for('approvals'))
+    return redirect(url_for('approvals', tab=tab))
 
 
 # ============================================================================

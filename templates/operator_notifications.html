@@ -14,9 +14,9 @@
 <ul class="nav nav-tabs mb-3" id="notifTabs" role="tablist">
     <li class="nav-item" role="presentation">
         <button class="nav-link active" id="approvals-tab" data-bs-toggle="tab" data-bs-target="#approvalsPane"
-                type="button" role="tab">
+                type="button" role="tab" data-maintab="approvals">
             <i class="bi bi-hourglass-split"></i> Approvals
-            {% set approval_count = pending_reels|length + pending_master|length %}
+            {% set approval_count = pr_total + pm_total %}
             {% if approval_count > 0 %}
             <span class="badge bg-warning text-dark ms-1">{{ approval_count }}</span>
             {% endif %}
@@ -24,9 +24,9 @@
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link" id="production-tab" data-bs-toggle="tab" data-bs-target="#productionPane"
-                type="button" role="tab">
+                type="button" role="tab" data-maintab="production">
             <i class="bi bi-gear-wide-connected"></i> Production
-            {% set prod_count = pending_production|length + in_production|length %}
+            {% set prod_count = pp_total + ip_total %}
             {% if prod_count > 0 %}
             <span class="badge bg-info text-dark ms-1">{{ prod_count }}</span>
             {% endif %}
@@ -41,113 +41,159 @@
 
     <!-- Pending Reels -->
     <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-warning text-dark d-flex align-items-center gap-2">
+        <div class="card-header bg-warning text-dark d-flex align-items-center gap-2"
+             style="cursor:pointer" data-bs-toggle="collapse"
+             data-bs-target="#reelsBody" aria-expanded="true" aria-controls="reelsBody">
             <i class="bi bi-vinyl"></i>
             <strong>Reels Awaiting Approval</strong>
-            <span class="badge bg-dark ms-1">{{ pending_reels|length }}</span>
+            <span class="badge bg-dark ms-1">{{ pr_total }}</span>
+            <i class="bi bi-chevron-up ms-auto"></i>
         </div>
-        {% if pending_reels %}
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Reel ID</th>
-                            <th>Vendor</th>
-                            <th>Material</th>
-                            <th>GSM</th>
-                            <th>Width</th>
-                            <th>Invoice</th>
-                            <th class="text-end">Weight (kg)</th>
-                            <th>Status</th>
-                            <th>Submitted</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for reel in pending_reels %}
-                        <tr>
-                            <td>
-                                <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
-                                   class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
-                            </td>
-                            <td>{{ reel.vendor.name }}</td>
-                            <td>{{ reel.material_type.name }}</td>
-                            <td>{{ reel.grade.gsm_value|int }} GSM</td>
-                            <td>{{ reel.reel_width|int }} mm</td>
-                            <td class="text-muted small">{{ reel.invoice_number or '—' }}</td>
-                            <td class="text-end">{{ reel.current_weight|to_tons }}</td>
-                            <td>
-                                {% if reel.status == 'needs_revision' %}
-                                <span class="badge bg-secondary">Needs Revision</span>
-                                {% else %}
-                                <span class="badge bg-warning text-dark">Pending Approval</span>
-                                {% endif %}
-                            </td>
-                            <td class="text-muted small">{{ reel.created_at.strftime('%d %b %Y') }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <div class="collapse show" id="reelsBody">
+            {% if pending_reels %}
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Reel ID</th>
+                                <th>Vendor</th>
+                                <th>Material</th>
+                                <th>GSM</th>
+                                <th>Width</th>
+                                <th>Invoice</th>
+                                <th class="text-end">Weight (kg)</th>
+                                <th>Status</th>
+                                <th>Submitted</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reel in pending_reels %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
+                                       class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
+                                </td>
+                                <td>{{ reel.vendor.name }}</td>
+                                <td>{{ reel.material_type.name }}</td>
+                                <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                                <td>{{ reel.reel_width|int }} mm</td>
+                                <td class="text-muted small">{{ reel.invoice_number or '—' }}</td>
+                                <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                                <td>
+                                    {% if reel.status == 'needs_revision' %}
+                                    <span class="badge bg-secondary">Needs Revision</span>
+                                    {% else %}
+                                    <span class="badge bg-warning text-dark">Pending Approval</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-muted small">{{ reel.created_at.strftime('%d %b %Y') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
+            {% if pr_total_pages > 1 %}
+            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <small class="text-muted">{{ pr_total }} reels · page {{ pr_page }} of {{ pr_total_pages }}</small>
+                <nav><ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {% if pr_page == 1 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page-1, pm_page=pm_page, ip_page=ip_page, pp_page=pp_page, tab='approvals') }}">‹</a>
+                    </li>
+                    {% for p in range(1, pr_total_pages + 1) %}
+                    <li class="page-item {% if p == pr_page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=p, pm_page=pm_page, ip_page=ip_page, pp_page=pp_page, tab='approvals') }}">{{ p }}</a>
+                    </li>
+                    {% endfor %}
+                    <li class="page-item {% if pr_page == pr_total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page+1, pm_page=pm_page, ip_page=ip_page, pp_page=pp_page, tab='approvals') }}">›</a>
+                    </li>
+                </ul></nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="card-body text-center text-muted py-4">
+                <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                No reels awaiting approval.
+            </div>
+            {% endif %}
         </div>
-        {% else %}
-        <div class="card-body text-center text-muted py-4">
-            <i class="bi bi-inbox display-6 d-block mb-2"></i>
-            No reels awaiting approval.
-        </div>
-        {% endif %}
     </div>
 
     <!-- Pending Master Data -->
     <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-info text-dark d-flex align-items-center gap-2">
+        <div class="card-header bg-info text-dark d-flex align-items-center gap-2"
+             style="cursor:pointer" data-bs-toggle="collapse"
+             data-bs-target="#masterBody" aria-expanded="true" aria-controls="masterBody">
             <i class="bi bi-database-add"></i>
             <strong>Master Data Awaiting Approval</strong>
-            <span class="badge bg-dark ms-1">{{ pending_master|length }}</span>
+            <span class="badge bg-dark ms-1">{{ pm_total }}</span>
+            <i class="bi bi-chevron-up ms-auto"></i>
         </div>
-        {% if pending_master %}
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Type</th>
-                            <th>Name</th>
-                            <th>GSM Value</th>
-                            <th>Description</th>
-                            <th>Submitted</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for md in pending_master %}
-                        <tr>
-                            <td>
-                                {% if md.data_type == 'vendor' %}
-                                <span class="badge bg-secondary">Vendor</span>
-                                {% elif md.data_type == 'material_type' %}
-                                <span class="badge bg-primary">Material Type</span>
-                                {% elif md.data_type == 'reel_width' %}
-                                <span class="badge bg-dark">Reel Size</span>
-                                {% else %}
-                                <span class="badge bg-success">GSM/Grade</span>
-                                {% endif %}
-                            </td>
-                            <td><strong>{{ md.name }}</strong></td>
-                            <td>{{ md.gsm_value|int if md.gsm_value else '—' }}</td>
-                            <td class="text-muted small">{{ md.description or '—' }}</td>
-                            <td class="text-muted small">{{ md.created_at.strftime('%d %b %Y') }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <div class="collapse show" id="masterBody">
+            {% if pending_master %}
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Type</th>
+                                <th>Name</th>
+                                <th>GSM Value</th>
+                                <th>Description</th>
+                                <th>Submitted</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for md in pending_master %}
+                            <tr>
+                                <td>
+                                    {% if md.data_type == 'vendor' %}
+                                    <span class="badge bg-secondary">Vendor</span>
+                                    {% elif md.data_type == 'material_type' %}
+                                    <span class="badge bg-primary">Material Type</span>
+                                    {% elif md.data_type == 'reel_width' %}
+                                    <span class="badge bg-dark">Reel Size</span>
+                                    {% else %}
+                                    <span class="badge bg-success">GSM/Grade</span>
+                                    {% endif %}
+                                </td>
+                                <td><strong>{{ md.name }}</strong></td>
+                                <td>{{ md.gsm_value|int if md.gsm_value else '—' }}</td>
+                                <td class="text-muted small">{{ md.description or '—' }}</td>
+                                <td class="text-muted small">{{ md.created_at.strftime('%d %b %Y') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
+            {% if pm_total_pages > 1 %}
+            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <small class="text-muted">{{ pm_total }} items · page {{ pm_page }} of {{ pm_total_pages }}</small>
+                <nav><ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {% if pm_page == 1 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=pm_page-1, ip_page=ip_page, pp_page=pp_page, tab='approvals') }}">‹</a>
+                    </li>
+                    {% for p in range(1, pm_total_pages + 1) %}
+                    <li class="page-item {% if p == pm_page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=p, ip_page=ip_page, pp_page=pp_page, tab='approvals') }}">{{ p }}</a>
+                    </li>
+                    {% endfor %}
+                    <li class="page-item {% if pm_page == pm_total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=pm_page+1, ip_page=ip_page, pp_page=pp_page, tab='approvals') }}">›</a>
+                    </li>
+                </ul></nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="card-body text-center text-muted py-4">
+                <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                No master data awaiting approval.
+            </div>
+            {% endif %}
         </div>
-        {% else %}
-        <div class="card-body text-center text-muted py-4">
-            <i class="bi bi-inbox display-6 d-block mb-2"></i>
-            No master data awaiting approval.
-        </div>
-        {% endif %}
     </div>
 
 </div><!-- /approvalsPane -->
@@ -156,105 +202,195 @@
 <!-- ═══════════════════════════════════════════════ PRODUCTION TAB -->
 <div class="tab-pane fade" id="productionPane" role="tabpanel">
 
-    <!-- Pending production requests -->
+    <!-- Approved / in production — shown first -->
     <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-warning text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-hourglass-split"></i>
-            <strong>Sent to Production — Pending Approval</strong>
-            <span class="badge bg-dark ms-1">{{ pending_production|length }}</span>
-        </div>
-        {% if pending_production %}
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Reel ID</th>
-                            <th>Vendor</th>
-                            <th>Material</th>
-                            <th>GSM</th>
-                            <th>Width</th>
-                            <th class="text-end">Weight (kg)</th>
-                            <th>Requested</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for reel in pending_production %}
-                        <tr>
-                            <td>
-                                <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
-                                   class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
-                            </td>
-                            <td>{{ reel.vendor.name }}</td>
-                            <td>{{ reel.material_type.name }}</td>
-                            <td>{{ reel.grade.gsm_value|int }} GSM</td>
-                            <td>{{ reel.reel_width|int }} mm</td>
-                            <td class="text-end">{{ reel.current_weight|to_tons }}</td>
-                            <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        {% else %}
-        <div class="card-body text-center text-muted py-4">
-            <i class="bi bi-inbox display-6 d-block mb-2"></i>
-            No pending production requests.
-        </div>
-        {% endif %}
-    </div>
-
-    <!-- Approved / in production -->
-    <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-success text-white d-flex align-items-center gap-2">
+        <div class="card-header bg-success text-white d-flex align-items-center gap-2"
+             style="cursor:pointer" data-bs-toggle="collapse"
+             data-bs-target="#inProdBody" aria-expanded="true" aria-controls="inProdBody">
             <i class="bi bi-check-circle"></i>
             <strong>Approved — Currently In Production</strong>
-            <span class="badge bg-white text-success ms-1">{{ in_production|length }}</span>
+            <span class="badge bg-white text-success ms-1">{{ ip_total }}</span>
+            <i class="bi bi-chevron-up ms-auto"></i>
         </div>
-        {% if in_production %}
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Reel ID</th>
-                            <th>Vendor</th>
-                            <th>Material</th>
-                            <th>GSM</th>
-                            <th>Width</th>
-                            <th class="text-end">Weight (kg)</th>
-                            <th>Machine</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for reel in in_production %}
-                        <tr>
-                            <td>
-                                <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
-                                   class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
-                            </td>
-                            <td>{{ reel.vendor.name }}</td>
-                            <td>{{ reel.material_type.name }}</td>
-                            <td>{{ reel.grade.gsm_value|int }} GSM</td>
-                            <td>{{ reel.reel_width|int }} mm</td>
-                            <td class="text-end">{{ reel.current_weight|to_tons }}</td>
-                            <td class="text-muted small">{{ reel.current_machine.name if reel.current_machine else '—' }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <div class="collapse show" id="inProdBody">
+            {% if in_production %}
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Reel ID</th>
+                                <th>Vendor</th>
+                                <th>Material</th>
+                                <th>GSM</th>
+                                <th>Width</th>
+                                <th class="text-end">Weight (kg)</th>
+                                <th>Machine</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reel in in_production %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
+                                       class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
+                                </td>
+                                <td>{{ reel.vendor.name }}</td>
+                                <td>{{ reel.material_type.name }}</td>
+                                <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                                <td>{{ reel.reel_width|int }} mm</td>
+                                <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                                <td class="text-muted small">{{ reel.current_machine.name if reel.current_machine else '—' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
+            {% if ip_total_pages > 1 %}
+            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <small class="text-muted">{{ ip_total }} reels · page {{ ip_page }} of {{ ip_total_pages }}</small>
+                <nav><ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {% if ip_page == 1 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=pm_page, ip_page=ip_page-1, pp_page=pp_page, tab='production') }}">‹</a>
+                    </li>
+                    {% for p in range(1, ip_total_pages + 1) %}
+                    <li class="page-item {% if p == ip_page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=pm_page, ip_page=p, pp_page=pp_page, tab='production') }}">{{ p }}</a>
+                    </li>
+                    {% endfor %}
+                    <li class="page-item {% if ip_page == ip_total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=pm_page, ip_page=ip_page+1, pp_page=pp_page, tab='production') }}">›</a>
+                    </li>
+                </ul></nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="card-body text-center text-muted py-4">
+                <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                No reels currently in production.
+            </div>
+            {% endif %}
         </div>
-        {% else %}
-        <div class="card-body text-center text-muted py-4">
-            <i class="bi bi-inbox display-6 d-block mb-2"></i>
-            No reels currently in production.
+    </div>
+
+    <!-- Pending production requests — shown second -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-warning text-dark d-flex align-items-center gap-2"
+             style="cursor:pointer" data-bs-toggle="collapse"
+             data-bs-target="#pendingProdBody" aria-expanded="true" aria-controls="pendingProdBody">
+            <i class="bi bi-hourglass-split"></i>
+            <strong>Sent to Production — Pending Approval</strong>
+            <span class="badge bg-dark ms-1">{{ pp_total }}</span>
+            <i class="bi bi-chevron-up ms-auto"></i>
         </div>
-        {% endif %}
+        <div class="collapse show" id="pendingProdBody">
+            {% if pending_production %}
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Reel ID</th>
+                                <th>Vendor</th>
+                                <th>Material</th>
+                                <th>GSM</th>
+                                <th>Width</th>
+                                <th class="text-end">Weight (kg)</th>
+                                <th>Requested</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reel in pending_production %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('reel_detail', reel_id=reel.id, ref='my_notifications') }}"
+                                       class="fw-semibold text-decoration-none">{{ reel.reel_id_number }}</a>
+                                </td>
+                                <td>{{ reel.vendor.name }}</td>
+                                <td>{{ reel.material_type.name }}</td>
+                                <td>{{ reel.grade.gsm_value|int }} GSM</td>
+                                <td>{{ reel.reel_width|int }} mm</td>
+                                <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                                <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% if pp_total_pages > 1 %}
+            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                <small class="text-muted">{{ pp_total }} requests · page {{ pp_page }} of {{ pp_total_pages }}</small>
+                <nav><ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {% if pp_page == 1 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=pm_page, ip_page=ip_page, pp_page=pp_page-1, tab='production') }}">‹</a>
+                    </li>
+                    {% for p in range(1, pp_total_pages + 1) %}
+                    <li class="page-item {% if p == pp_page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=pm_page, ip_page=ip_page, pp_page=p, tab='production') }}">{{ p }}</a>
+                    </li>
+                    {% endfor %}
+                    <li class="page-item {% if pp_page == pp_total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('my_notifications', pr_page=pr_page, pm_page=pm_page, ip_page=ip_page, pp_page=pp_page+1, tab='production') }}">›</a>
+                    </li>
+                </ul></nav>
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="card-body text-center text-muted py-4">
+                <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                No pending production requests.
+            </div>
+            {% endif %}
+        </div>
     </div>
 
 </div><!-- /productionPane -->
 
 </div><!-- /tab-content -->
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Restore active main tab from ?tab= so pagination links keep you on the right tab
+    var params = new URLSearchParams(window.location.search);
+    var activeTab = params.get('tab');
+    if (activeTab) {
+        var btn = document.querySelector('#notifTabs button[data-maintab="' + activeTab + '"]');
+        if (btn) { new bootstrap.Tab(btn).show(); }
+    }
+
+    // Restore saved collapse state from sessionStorage
+    var sections = ['reelsBody', 'masterBody', 'inProdBody', 'pendingProdBody'];
+    sections.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var header = document.querySelector('[data-bs-target="#' + id + '"]');
+        var chevron = header && header.querySelector('.bi-chevron-up, .bi-chevron-down');
+        if (sessionStorage.getItem('opnotif_' + id) === 'closed') {
+            el.classList.remove('show');
+            if (header) header.setAttribute('aria-expanded', 'false');
+            if (chevron) { chevron.classList.remove('bi-chevron-up'); chevron.classList.add('bi-chevron-down'); }
+        }
+    });
+
+    // Persist state and rotate chevron on Bootstrap collapse events
+    document.querySelectorAll('.collapse').forEach(function (el) {
+        el.addEventListener('show.bs.collapse', function () {
+            sessionStorage.setItem('opnotif_' + el.id, 'open');
+            var header = document.querySelector('[data-bs-target="#' + el.id + '"]');
+            var chevron = header && header.querySelector('.bi-chevron-up, .bi-chevron-down');
+            if (chevron) { chevron.classList.remove('bi-chevron-down'); chevron.classList.add('bi-chevron-up'); }
+        });
+        el.addEventListener('hide.bs.collapse', function () {
+            sessionStorage.setItem('opnotif_' + el.id, 'closed');
+            var header = document.querySelector('[data-bs-target="#' + el.id + '"]');
+            var chevron = header && header.querySelector('.bi-chevron-up, .bi-chevron-down');
+            if (chevron) { chevron.classList.remove('bi-chevron-up'); chevron.classList.add('bi-chevron-down'); }
+        });
+    });
+});
+</script>
 {% endblock %}

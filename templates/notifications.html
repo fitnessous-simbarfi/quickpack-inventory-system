@@ -48,8 +48,14 @@
                         <small class="text-muted ms-3 text-nowrap">{{ n.created_at.strftime('%d %b %Y, %H:%M') }}</small>
                     </div>
                     <p class="mb-0 small {% if n.is_read %}text-muted{% endif %}">{{ n.message }}</p>
-                    {% if n.related_id and n.notif_type in ('reel_approved', 'reel_revisit') %}
-                    <a href="{{ url_for('reels') }}" class="btn btn-link btn-sm p-0 mt-1">View reels →</a>
+                    {% if n.related_id %}
+                        {% if n.notif_type in ('reel_approved', 'reel_rejected', 'reel_revisit') %}
+                        <a href="{{ url_for('reel_detail', reel_id=n.related_id, ref='notifications') }}"
+                           class="btn btn-link btn-sm p-0 mt-1">View reel →</a>
+                        {% elif n.notif_type in ('master_approved', 'master_rejected') %}
+                        <a href="{{ url_for('notifications_page') }}"
+                           class="btn btn-link btn-sm p-0 mt-1">View suggestions →</a>
+                        {% endif %}
                     {% endif %}
                 </div>
                 {% if not n.is_read %}

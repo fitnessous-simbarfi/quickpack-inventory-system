@@ -110,6 +110,7 @@
                 <div class="card-body">
                     <form method="POST" action="{{ url_for('approve_bulk') }}"
                           onsubmit="return confirm('Approve ALL pending new reels matching these criteria?');">
+                        <input type="hidden" name="tab" value="new">
                         <div class="row g-3 align-items-end">
                             <div class="col-md-4">
                                 <label class="form-label">Invoice Number</label>
@@ -169,6 +170,7 @@
                                 <td>
                                     <div class="d-flex gap-1 flex-wrap">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
+                                            <input type="hidden" name="tab" value="new">
                                             <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
                                         </form>
                                         <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectNewModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
@@ -178,6 +180,7 @@
                                         <div class="modal-dialog"><div class="modal-content">
                                             <div class="modal-header"><h5 class="modal-title">Reject — {{ reel.reel_id_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                                             <form method="POST" action="{{ url_for('reject_reel', reel_id=reel.id) }}">
+                                                <input type="hidden" name="tab" value="new">
                                                 <div class="modal-body">
                                                     <div class="alert alert-danger py-2 small">The reel will be marked as Rejected.</div>
                                                     <label class="form-label fw-semibold">Reason (optional)</label>
@@ -191,6 +194,7 @@
                                         <div class="modal-dialog"><div class="modal-content">
                                             <div class="modal-header"><h5 class="modal-title">Send for Revision — {{ reel.reel_id_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                                             <form method="POST" action="{{ url_for('revisit_reel', reel_id=reel.id) }}">
+                                                <input type="hidden" name="tab" value="new">
                                                 <div class="modal-body">
                                                     <div class="alert alert-info py-2 small">The operator will be notified and can edit before resubmitting.</div>
                                                     <label class="form-label fw-semibold">Instructions (optional)</label>
@@ -255,6 +259,7 @@
                                 <td>
                                     <div class="d-flex gap-1 flex-wrap">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
+                                            <input type="hidden" name="tab" value="prod">
                                             <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
                                         </form>
                                         <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectProdModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
@@ -263,6 +268,7 @@
                                         <div class="modal-dialog"><div class="modal-content">
                                             <div class="modal-header"><h5 class="modal-title">Reject — {{ reel.reel_id_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                                             <form method="POST" action="{{ url_for('reject_reel', reel_id=reel.id) }}">
+                                                <input type="hidden" name="tab" value="prod">
                                                 <div class="modal-body">
                                                     <div class="alert alert-warning py-2 small">Reel will be returned to inventory.</div>
                                                     <label class="form-label fw-semibold">Reason (optional)</label>
@@ -329,6 +335,7 @@
                                 <td>
                                     <div class="d-flex gap-1 flex-wrap">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
+                                            <input type="hidden" name="tab" value="return">
                                             <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
                                         </form>
                                         <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectReturnModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
@@ -337,6 +344,7 @@
                                         <div class="modal-dialog"><div class="modal-content">
                                             <div class="modal-header"><h5 class="modal-title">Reject Return — {{ reel.reel_id_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                                             <form method="POST" action="{{ url_for('reject_reel', reel_id=reel.id) }}">
+                                                <input type="hidden" name="tab" value="return">
                                                 <div class="modal-body">
                                                     <div class="alert alert-warning py-2 small">Reel will remain in production.</div>
                                                     <label class="form-label fw-semibold">Reason (optional)</label>
@@ -398,6 +406,7 @@
                                 <td>
                                     <div class="d-flex gap-1">
                                         <form method="POST" action="{{ url_for('approve_master_data', suggestion_id=md.id) }}" class="d-inline">
+                                            <input type="hidden" name="tab" value="md">
                                             <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
                                         </form>
                                         <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectMDModal{{ md.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
@@ -406,6 +415,7 @@
                                         <div class="modal-dialog"><div class="modal-content">
                                             <div class="modal-header"><h5 class="modal-title">Reject — {{ md.name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                                             <form method="POST" action="{{ url_for('reject_master_data', suggestion_id=md.id) }}">
+                                                <input type="hidden" name="tab" value="md">
                                                 <div class="modal-body">
                                                     <label class="form-label fw-semibold">Reason (optional)</label>
                                                     <textarea class="form-control" name="rejection_reason" rows="2" placeholder="Explain why this was rejected…"></textarea>
