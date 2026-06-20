@@ -794,6 +794,7 @@ def dashboard():
                 'hours': hours,
             })
     in_production_turnaround.sort(key=lambda x: x['days'] * 24 + x['hours'], reverse=True)
+    in_production_turnaround = in_production_turnaround[:15]
 
     # 2. Completed turnarounds: last 15 returned/consumed reels
     return_movements = ReelMovement.query.filter(
