@@ -5,6 +5,26 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-06-20 (Session 3)
+
+### 1. Bug fix — "Approve Selected" throwing Bad Request (CSRF token missing)
+**Commits:** `9f1fc1d`  
+**Files:** `templates/approvals.html`
+
+**Problem:** Clicking "Approve Selected" after filtering by invoice number
+returned a Flask "Bad Request: The CSRF token is missing" error. The
+`submitSelected()` function builds a `<form>` dynamically at click time, after
+the page's `DOMContentLoaded` event has already fired. The base.html CSRF
+auto-inject script runs only once on `DOMContentLoaded`, so it never sees
+forms created later — leaving the POST request without a token.
+
+**Fix:** Added three lines inside `submitSelected()` to manually read the CSRF
+token from the `<meta name="csrf-token">` tag already present on every page
+(rendered by `base.html`) and append it as a hidden field before the form is
+submitted. No backend changes needed.
+
+---
+
 ## 2026-06-20 (Session 2)
 
 ### 1. Approvals — invoice filter: cross-page search across all pending reels
@@ -193,5 +213,5 @@ batches of pending items.
 
 ---
 
-*Last updated: 2026-06-20 (Session 2) by Claude Sonnet 4.6*  
+*Last updated: 2026-06-20 (Session 3) by Claude Sonnet 4.6*  
 *Repository: https://github.com/fitnessous-simbarfi/quickpack-inventory-system*
