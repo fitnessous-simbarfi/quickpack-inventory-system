@@ -668,6 +668,13 @@ function submitSelected(tab, cls) {
     var form = document.createElement('form');
     form.method = 'POST';
     form.action = '{{ url_for("approve_selected") }}';
+    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    if (csrfMeta) {
+        var csrf = document.createElement('input');
+        csrf.type = 'hidden'; csrf.name = 'csrf_token';
+        csrf.value = csrfMeta.getAttribute('content');
+        form.appendChild(csrf);
+    }
     checks.forEach(function(cb) {
         var inp = document.createElement('input');
         inp.type = 'hidden'; inp.name = 'reel_ids'; inp.value = cb.value;
