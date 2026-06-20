@@ -217,7 +217,7 @@
                                         <th>Sent</th>
                                         <th>Returned</th>
                                         <th>Duration</th>
-                                        <th>Used (t)</th>
+                                        <th>Used (kg)</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -309,9 +309,9 @@
                                 <th>Reel ID</th>
                                 <th>Action</th>
                                 <th>Vendor</th>
-                                <th class="text-end">Before (t)</th>
-                                <th class="text-end">Used (t)</th>
-                                <th class="text-end">After (t)</th>
+                                <th class="text-end">Before (kg)</th>
+                                <th class="text-end">Used (kg)</th>
+                                <th class="text-end">After (kg)</th>
                                 <th>By</th>
                             </tr>
                         </thead>
@@ -416,7 +416,7 @@ new Chart(utilCtx, {
             y: {
                 beginAtZero: true,
                 position: 'left',
-                title: { display: true, text: 'Weight (t)' }
+                title: { display: true, text: 'Weight (kg)' }
             },
             y1: {
                 beginAtZero: true,
@@ -477,7 +477,7 @@ new Chart(monthlyCtx, {
             y1: {
                 beginAtZero: true,
                 position: 'right',
-                title: { display: true, text: 'Weight (t)' },
+                title: { display: true, text: 'Weight (kg)' },
                 grid: { drawOnChartArea: false }
             }
         }

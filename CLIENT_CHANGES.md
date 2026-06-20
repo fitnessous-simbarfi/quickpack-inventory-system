@@ -5,6 +5,25 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-06-20 (Session 7)
+
+### 1. Reports — all weight columns now show kg instead of tonnes
+**Commits:** _(see below)_  
+**Files:** `templates/dashboard.html`, `templates/daily_report.html`,
+`templates/monthly_report.html`, `templates/production_report.html`,
+`templates/reels.html`, `templates/reel_detail.html`,
+`templates/upload_inventory.html`
+
+**Problem:** Every report and the dashboard showed weight column headers as
+`Weight (t)`, `Before (t)`, `Used (t)`, `After (t)`, etc., implying the values
+were in tonnes. The values are in kilograms — only the labels were wrong.
+
+**Fix:** Renamed all weight-related column headers and chart Y-axis labels from
+`(t)` to `(kg)` across all seven affected templates. No data or backend changes
+— purely a label correction.
+
+---
+
 ## 2026-06-20 (Session 6)
 
 ### 1. Add Reel form — invoice number and invoice date made mandatory
