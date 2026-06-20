@@ -180,6 +180,11 @@
                             </select>
                         </div>
                         <div class="col-md-2">
+                            <label for="reel_id_number" class="form-label">Reel ID</label>
+                            <input type="text" class="form-control" id="reel_id_number" name="reel_id_number"
+                                   value="{{ request.args.get('reel_id_number', '') }}" placeholder="Search reel ID...">
+                        </div>
+                        <div class="col-md-2">
                             <label for="invoice_number" class="form-label">Invoice Number</label>
                             <input type="text" class="form-control" id="invoice_number" name="invoice_number"
                                    value="{{ request.args.get('invoice_number', '') }}" placeholder="Search invoice...">
@@ -239,7 +244,8 @@
                                 'reel_width':       request.args.get('reel_width', ''),
                                 'date_from':        request.args.get('date_from', ''),
                                 'date_to':          request.args.get('date_to', ''),
-                                'invoice_number':   request.args.get('invoice_number', '')
+                                'invoice_number':   request.args.get('invoice_number', ''),
+                                'reel_id_number':   request.args.get('reel_id_number', '')
                             } %}
 
                             <li class="page-item {% if page == 1 %}disabled{% endif %}">

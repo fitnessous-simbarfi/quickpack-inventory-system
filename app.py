@@ -878,6 +878,7 @@ def reels():
     date_from = request.args.get('date_from')
     date_to = request.args.get('date_to')
     invoice_search = request.args.get('invoice_number', '').strip()
+    reel_id_search = request.args.get('reel_id_number', '').strip()
     page = request.args.get('page', 1, type=int)
     per_page = 50
 
@@ -900,6 +901,8 @@ def reels():
         query = query.filter(Reel.reel_width == float(reel_width_filter))
     if invoice_search:
         query = query.filter(Reel.invoice_number.ilike(f'%{invoice_search}%'))
+    if reel_id_search:
+        query = query.filter(Reel.reel_id_number.ilike(f'%{reel_id_search}%'))
 
     # For consumed reels, filter by consumption date; otherwise by date_received
     if date_from or date_to:
@@ -974,7 +977,7 @@ def reels():
     top5_gsm = [(int(r.gsm_value), int(r.count), float(r.total_weight or 0)) for r in top5_gsm_raw]
 
     # --- Filtered bar chart data (only when filters are active) ---
-    has_filters = any([status, vendor_id, material_type_id, grade_id, reel_width_filter, date_from, date_to, invoice_search])
+    has_filters = any([status, vendor_id, material_type_id, grade_id, reel_width_filter, date_from, date_to, invoice_search, reel_id_search])
     filter_chart_data = None
     if has_filters and all_filtered:
         # Group ALL filtered reels by GSM for the bar chart (not just the current page)
@@ -1005,6 +1008,7 @@ def reels():
                          has_filters=has_filters,
                          filter_chart_data=filter_chart_data,
                          invoice_search=invoice_search,
+                         reel_id_search=reel_id_search,
                          hide_consumed=hide_consumed,
                          consumed_count=consumed_count,
                          total_count=total_count,
