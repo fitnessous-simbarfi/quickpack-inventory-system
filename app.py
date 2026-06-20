@@ -1052,7 +1052,7 @@ def add_reel():
             reel_id_number = request.form.get('reel_id_number', '').strip()
             reel_weight = float(request.form.get('reel_weight'))
             notes = request.form.get('notes', '').strip()
-            invoice_number = request.form.get('invoice_number', '').strip() or None
+            invoice_number = request.form.get('invoice_number', '').strip()
             inv_date_str = request.form.get('invoice_date', '').strip()
             invoice_date = datetime.strptime(inv_date_str, '%Y-%m-%d').date() if inv_date_str else None
 
@@ -1061,6 +1061,12 @@ def add_reel():
                 return redirect(url_for('add_reel'))
             if reel_weight <= 0:
                 flash('Reel weight must be greater than zero.', 'danger')
+                return redirect(url_for('add_reel'))
+            if not invoice_number:
+                flash('Invoice number is required.', 'danger')
+                return redirect(url_for('add_reel'))
+            if not inv_date_str:
+                flash('Invoice date is required.', 'danger')
                 return redirect(url_for('add_reel'))
 
             # Validate that pending references belong to current user
