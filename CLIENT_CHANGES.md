@@ -5,6 +5,29 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-06-20 (Session 5)
+
+### 1. Approvals page — pagination for Approved and Rejected tabs
+**Commits:** `8f422fc`  
+**Files:** `app.py`, `templates/approvals.html`
+
+**Problem:** The Approved tab showed a hard-capped 100 records with no
+pagination, and the Rejected tab showed all rejected reels in one endless list.
+
+**Fix:**
+- Approved tab now paginates at 20 per page (`?app_page=`). The previous
+  `.limit(100)` cap on the audit log query was removed — all approved reels
+  are now visible across pages.
+- Rejected tab paginates at 20 per page (`?rej_page=`).
+- Both tab nav badges and card-header badges now show the true total count
+  rather than the count of the current page slice.
+- Added `?main_tab=approved` / `?main_tab=rejected` to pagination links so
+  clicking next/prev keeps the user on the correct main tab after reload.
+- `DOMContentLoaded` updated to restore both the main tab and the pending
+  sub-tab from URL params.
+
+---
+
 ## 2026-06-20 (Session 4)
 
 ### 1. Dashboard — "Currently In Production" capped at 15 + View All button
@@ -231,5 +254,5 @@ batches of pending items.
 
 ---
 
-*Last updated: 2026-06-20 (Session 4) by Claude Sonnet 4.6*  
+*Last updated: 2026-06-20 (Session 5) by Claude Sonnet 4.6*  
 *Repository: https://github.com/fitnessous-simbarfi/quickpack-inventory-system*
