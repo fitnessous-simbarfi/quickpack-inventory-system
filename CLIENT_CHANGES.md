@@ -5,6 +5,24 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-06-20 (Session 4)
+
+### 1. Dashboard — "Currently In Production" capped at 15 + View All button
+**Commits:** `6e08d80`  
+**Files:** `app.py`, `templates/dashboard.html`
+
+**Problem:** The "Currently In Production" panel showed every reel in production
+with no limit, making the widget unwieldy on busy days.
+
+**Fix:**
+- Backend (`app.py`): after sorting by longest elapsed time (most urgent first),
+  the list is sliced to 15 entries before being passed to the template.
+- Template (`dashboard.html`): the section heading now includes a "View All"
+  button that links directly to `/production/return` so users can see the full
+  list and process returns without leaving the dashboard flow.
+
+---
+
 ## 2026-06-20 (Session 3)
 
 ### 1. Bug fix — "Approve Selected" throwing Bad Request (CSRF token missing)
@@ -213,5 +231,5 @@ batches of pending items.
 
 ---
 
-*Last updated: 2026-06-20 (Session 3) by Claude Sonnet 4.6*  
+*Last updated: 2026-06-20 (Session 4) by Claude Sonnet 4.6*  
 *Repository: https://github.com/fitnessous-simbarfi/quickpack-inventory-system*
