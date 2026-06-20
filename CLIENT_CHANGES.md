@@ -5,9 +5,64 @@ GitHub commit references for traceability.
 
 ---
 
-## 2026-06-20
+## 2026-06-20 (Session 2)
 
-### 1. Approvals page — preserve active sub-tab after approve/reject actions
+### 1. Approvals — invoice filter: cross-page search across all pending reels
+**Commits:** `5ff0f7f`  
+**Files:** `app.py`, `templates/approvals.html`
+
+**Problem:** The "Bulk Approve by Invoice" card only filtered rows visible on
+the current page (10 at a time). Reels on other pages were never shown, making
+the filter useless for large batches.
+
+**Fix:**
+- Flask `approvals` route now reads `?invoice_filter=` from the URL, filters
+  the full `pending_new_all` list before pagination, and when a filter is active
+  bypasses pagination entirely — returning all matching reels in one list.
+- Filter status bar (server-rendered) shows match count and active invoice badge
+  with a "Clear filter" link that returns to the normal paginated view.
+
+---
+
+### 2. Approvals — removed reel-size dropdown from Bulk Approve card
+**Commits:** `5ff0f7f`  
+**Files:** `templates/approvals.html`, `app.py`
+
+**Problem:** The reel-size dropdown added complexity without being needed.
+The bulk approval workflow only requires invoice-number matching.
+
+**Fix:** Removed the dropdown, its `applySizeFilter()` JS function, and the
+`size_filter` backend logic. Card renamed from "Bulk Approve by Invoice /
+Reel Size" to "Bulk Approve by Invoice".
+
+---
+
+### 3. Approvals — invoice filter UX: no page reload while typing
+**Commits:** `5ff0f7f`  
+**Files:** `templates/approvals.html`
+
+**Problem:** The filter triggered a full page reload on every keystroke
+(debounced at 500ms), causing three bugs:
+1. Input focus was lost after each reload — the user couldn't type continuously.
+2. Partial invoice strings matched nothing, flashing "All Clear / No new reels"
+   between every keystroke.
+3. The Bulk Approve card collapsed on every reload.
+
+**Fix:**
+- Replaced `oninput` debounce with `onkeydown` (Enter) + `onblur` triggers.
+  The page only reloads once, when the user commits the full invoice number.
+- Added a no-op guard in `applyInvoiceFilter()`: if the value hasn't changed
+  from the active filter, blur does not reload the page.
+- After a filter redirect, `DOMContentLoaded` focuses the invoice input and
+  places the cursor at the end so the user can continue editing immediately.
+- Bulk Approve card's collapse toggle and chevron removed — card is always
+  expanded, no more collapsing on any action.
+
+---
+
+## 2026-06-20 (Session 1)
+
+### 4. Approvals page — preserve active sub-tab after approve/reject actions  
 **Commits:** `bd3c802`  
 **Files:** `app.py`, `templates/approvals.html`
 
@@ -27,7 +82,7 @@ working in.
 
 ---
 
-### 2. Notifications — direct link to approved reel
+### 5. Notifications — direct link to approved reel
 **Commits:** `bd3c802`  
 **Files:** `templates/notifications.html`, `templates/reel_detail.html`
 
@@ -45,7 +100,7 @@ list, forcing the operator to search for their reel.
 
 ---
 
-### 3. Operator notifications — collapsible sections, reorder, pagination
+### 6. Operator notifications — collapsible sections, reorder, pagination
 **Commits:** `bd3c802`  
 **Files:** `app.py` (`my_notifications` route), `templates/operator_notifications.html`
 
@@ -66,7 +121,7 @@ list, forcing the operator to search for their reel.
 
 ---
 
-### 4. Approvals page — multi-select checkbox bulk approval
+### 7. Approvals page — multi-select checkbox bulk approval
 **Commits:** `8465514`  
 **Files:** `app.py`, `templates/approvals.html`
 
@@ -138,5 +193,5 @@ batches of pending items.
 
 ---
 
-*Last updated: 2026-06-20 by Claude Sonnet 4.6*  
+*Last updated: 2026-06-20 (Session 2) by Claude Sonnet 4.6*  
 *Repository: https://github.com/fitnessous-simbarfi/quickpack-inventory-system*
