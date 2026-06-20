@@ -2706,6 +2706,96 @@ def approve_bulk():
     return redirect(url_for('approvals', tab=tab))
 
 
+@app.route('/reels/approve-selected', methods=['POST'])
+@role_required('admin', 'manager')
+def approve_selected():
+    """Approve multiple selected reels from the approvals page checkboxes.
+
+    Accepts a list of reel_ids via POST and a tab param for redirect.
+    Handles all three pending statuses: PENDING_APPROVAL, pending_production, PENDING_RETURN.
+    """
+    reel_ids = request.form.getlist('reel_ids', type=int)
+    tab = request.form.get('tab', 'new')
+
+    if not reel_ids:
+        flash('No reels selected.', 'warning')
+        return redirect(url_for('approvals', tab=tab))
+
+    approved = skipped = 0
+    try:
+        for reel_id in reel_ids:
+            reel = Reel.query.get(reel_id)
+            if not reel:
+                skipped += 1
+                continue
+
+            if reel.status == ReelStatus.PENDING_APPROVAL:
+                reel.status = ReelStatus.IN_INVENTORY
+                log_audit('APPROVE', 'reel', reel.id,
+                         description=f'Approved new reel {reel.reel_id_number} (multi-select)')
+                create_notification(
+                    reel.received_by, 'Reel Approved',
+                    f'Your reel {reel.reel_id_number} has been approved and added to inventory.',
+                    'reel_approved', reel.id)
+                approved += 1
+
+            elif reel.status == 'pending_production':
+                reel.status = ReelStatus.IN_PRODUCTION
+                mov = ReelMovement.query.filter_by(
+                    reel_id=reel.id, movement_type='pending_send_production'
+                ).order_by(ReelMovement.timestamp.desc()).first()
+                if mov:
+                    mov.movement_type = MovementType.SENT_TO_PRODUCTION
+                log_audit('APPROVE', 'reel', reel.id,
+                         description=f'Approved sending reel {reel.reel_id_number} to production (multi-select)')
+                create_notification(
+                    reel.received_by, 'Production Request Approved',
+                    f'Your request to send reel {reel.reel_id_number} to production has been approved.',
+                    'reel_approved', reel.id)
+                approved += 1
+
+            elif reel.status == ReelStatus.PENDING_RETURN:
+                mov = ReelMovement.query.filter_by(
+                    reel_id=reel.id, movement_type=MovementType.PENDING_RETURN_PRODUCTION
+                ).order_by(ReelMovement.timestamp.desc()).first()
+                if mov:
+                    weight_used = mov.weight_used or 0
+                    remaining = reel.current_weight - weight_used
+                    if remaining <= 0:
+                        reel.current_weight = 0
+                        reel.status = ReelStatus.CONSUMED
+                        mov.movement_type = MovementType.CONSUMED
+                    else:
+                        reel.current_weight = remaining
+                        reel.status = ReelStatus.IN_INVENTORY
+                        mov.movement_type = MovementType.RETURNED_FROM_PRODUCTION
+                    mov.weight_after = reel.current_weight
+                    reel.current_machine_id = None
+                    log_audit('APPROVE', 'reel', reel.id,
+                             description=f'Approved return of reel {reel.reel_id_number} (multi-select). Used: {weight_used} kg')
+                    create_notification(
+                        reel.received_by, 'Return from Production Approved',
+                        f'Return of reel {reel.reel_id_number} approved. Used: {round(weight_used)} kg.',
+                        'reel_approved', reel.id)
+                    approved += 1
+                else:
+                    skipped += 1
+            else:
+                skipped += 1
+
+        db.session.commit()
+        msg = f'{approved} reel(s) approved successfully.'
+        if skipped:
+            msg += f' {skipped} skipped (status mismatch).'
+        flash(msg, 'success' if approved else 'warning')
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error approving reels: {str(e)}', 'danger')
+
+    return redirect(url_for('approvals', tab=tab))
+
+
 # ============================================================================
 # NOTIFICATION ROUTES
 # ============================================================================
