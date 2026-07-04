@@ -190,10 +190,10 @@
                                             onchange="updateSelCount('newCheck', 'approveSelectedNew', 'newSelCount')">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
                                             <input type="hidden" name="tab" value="new">
-                                            <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                            <button type="submit" class="btn btn-success btn-sm btn-icon" title="Approve"><i class="bi bi-check-lg"></i></button>
                                         </form>
-                                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectNewModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
-                                        <button class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#revisitModal{{ reel.id }}" title="Send for revision"><i class="bi bi-arrow-return-left"></i></button>
+                                        <button class="btn btn-danger btn-sm btn-icon" data-bs-toggle="modal" data-bs-target="#rejectNewModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                        <button class="btn btn-secondary btn-sm btn-icon" data-bs-toggle="modal" data-bs-target="#revisitModal{{ reel.id }}" title="Send for revision"><i class="bi bi-arrow-return-left"></i></button>
                                     </div>
                                     <div class="modal fade" id="rejectNewModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
                                         <div class="modal-dialog"><div class="modal-content">
@@ -295,9 +295,9 @@
                                             onchange="updateSelCount('prodCheck', 'approveSelectedProd', 'prodSelCount')">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
                                             <input type="hidden" name="tab" value="prod">
-                                            <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                            <button type="submit" class="btn btn-success btn-sm btn-icon" title="Approve"><i class="bi bi-check-lg"></i></button>
                                         </form>
-                                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectProdModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                        <button class="btn btn-danger btn-sm btn-icon" data-bs-toggle="modal" data-bs-target="#rejectProdModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
                                     </div>
                                     <div class="modal fade" id="rejectProdModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
                                         <div class="modal-dialog"><div class="modal-content">
@@ -387,9 +387,9 @@
                                             onchange="updateSelCount('returnCheck', 'approveSelectedReturn', 'returnSelCount')">
                                         <form method="POST" action="{{ url_for('approve_reel', reel_id=reel.id) }}" class="d-inline">
                                             <input type="hidden" name="tab" value="return">
-                                            <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                            <button type="submit" class="btn btn-success btn-sm btn-icon" title="Approve"><i class="bi bi-check-lg"></i></button>
                                         </form>
-                                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectReturnModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                        <button class="btn btn-danger btn-sm btn-icon" data-bs-toggle="modal" data-bs-target="#rejectReturnModal{{ reel.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
                                     </div>
                                     <div class="modal fade" id="rejectReturnModal{{ reel.id }}" tabindex="-1" aria-hidden="true">
                                         <div class="modal-dialog"><div class="modal-content">
@@ -458,9 +458,9 @@
                                     <div class="d-flex gap-1">
                                         <form method="POST" action="{{ url_for('approve_master_data', suggestion_id=md.id) }}" class="d-inline">
                                             <input type="hidden" name="tab" value="md">
-                                            <button type="submit" class="btn btn-success btn-sm" title="Approve"><i class="bi bi-check-lg"></i></button>
+                                            <button type="submit" class="btn btn-success btn-sm btn-icon" title="Approve"><i class="bi bi-check-lg"></i></button>
                                         </form>
-                                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectMDModal{{ md.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
+                                        <button class="btn btn-danger btn-sm btn-icon" data-bs-toggle="modal" data-bs-target="#rejectMDModal{{ md.id }}" title="Reject"><i class="bi bi-x-lg"></i></button>
                                     </div>
                                     <div class="modal fade" id="rejectMDModal{{ md.id }}" tabindex="-1" aria-hidden="true">
                                         <div class="modal-dialog"><div class="modal-content">
@@ -753,8 +753,4 @@ document.addEventListener('DOMContentLoaded', function () {
     var inv = document.getElementById('bulkInvoiceInput');
     if (inv && params.get('invoice_filter')) {
         inv.focus();
-        inv.setSelectionRange(inv.value.length, inv.value.length);
-    }
-});
-</script>
-{% endblock %}
+        inv.setSelect

@@ -362,10 +362,10 @@ main hr {
     border-radius: 6px;
 }
 
-/* Icon-only action buttons (View / Edit / Delete in tables) — 44px touch target */
-.btn-sm.btn-info,
-.btn-sm.btn-warning,
-.btn-sm.btn-danger {
+/* Icon-only action buttons (View / Edit / Delete in tables) — 44px touch target.
+   Opt-in via .btn-icon so text buttons (e.g. Master Data Edit/Delete) keep
+   their normal padding-based sizing. */
+.btn-sm.btn-icon {
     width: 44px;
     height: 44px;
     padding: 0;
@@ -374,9 +374,7 @@ main hr {
     justify-content: center;
 }
 
-.btn-sm.btn-info i,
-.btn-sm.btn-warning i,
-.btn-sm.btn-danger i {
+.btn-sm.btn-icon i {
     margin: 0;
 }
 
@@ -882,6 +880,4 @@ button:focus-visible,
     }
 
     body {
-        background-color: white;
-    }
-}
+        backgroun

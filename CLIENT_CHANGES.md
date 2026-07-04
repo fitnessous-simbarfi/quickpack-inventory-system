@@ -10,7 +10,10 @@ GitHub commit references for traceability.
 ### 1. "Consumed reels hidden" notice no longer disappears
 On the Inventory page, the notice telling you how many consumed reels are hidden used to fade away after 5 seconds like a regular alert. It now stays on screen (highlighted in red) until you use the "Show consumed" button or navigate away.
 
-### 2. Vendor Report table now scrolls on narrow screens
+### 2. Master Data buttons no longer squashed
+The Edit, Disable/Activate, and Delete buttons on the Master Data pages (Vendors, Material Types, GSM/Grades, Reel Widths) — plus Edit buttons on the Users, Machines, Materials, and Rejected Reels pages and the View button on the Audit Report — were being crushed into small squares by a styling rule meant only for icon buttons. Text buttons now display at their proper size, while the icon-only buttons on the Inventory and Approvals tables keep their large 44px touch targets. As a bonus, the Approve and "Send for revision" icon buttons on Approvals now match the Reject button's size instead of being smaller.
+
+### 3. Vendor Report table now scrolls on narrow screens
 The reel-width breakdown table on the Vendor Report could overflow the screen on phones and tablets. It now scrolls horizontally within its own box instead of breaking the page layout.
 
 ## 2026-07-03
@@ -110,5 +113,5 @@ A Reel ID search box has been added to the Filters section on the Inventory page
 
 ---
 
-*Last updated: 2026-06-20 (10 changes) by Claude Sonnet 4.6*  
+*Last updated: 2026-07-04*  
 *Repository: https://github.com/fitnessous-simbarfi/quickpack-inventory-system*
