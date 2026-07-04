@@ -5,6 +5,42 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-07-03
+
+**Commits:** `0892c49`
+
+### 1. Duplicate menu items removed for Operators
+Operators saw "Rejected Reels" and "Suggest Data" twice in the navigation bar. Each now appears once.
+
+### 2. Report weight labels corrected to kg
+The Daily and Monthly reports still labelled two summary figures as tonnes ("t total", "t used in production"). The values were always kilograms — labels now say kg. This completes the kg/tonnes label fix from 2026-06-20.
+
+### 3. Dashboard summary cards restyled for readability
+The four coloured stat cards (and matching cards on the Daily/Monthly reports) now use white cards with a coloured accent and dark text. The old yellow and light-blue cards had white text that was hard to read.
+
+### 4. Dashboard charts show a friendly message when empty
+Charts no longer render as blank boxes when there is no data — they now explain what will appear there and when.
+
+### 5. Tables now fit on phones and tablets
+The Inventory, Materials, and Approvals tables hide less-important columns on small screens (vendor, invoice, dates, width). Key columns — Reel ID, GSM, weight, status, and action buttons — always stay visible. Action buttons are also bigger for easier tapping.
+
+### 6. Consistent date format across pages
+Dates now display as "03 Jul 2026" everywhere (dashboard, daily and monthly reports), matching the Inventory and Approvals pages, instead of a mix of formats.
+
+### 7. Monthly report can be bookmarked and shared
+The month selection is now part of the page address, so a generated monthly report can be bookmarked, shared, or refreshed without the browser asking to resubmit the form.
+
+### 8. Add Reel form protected against double entries
+Clicking Save twice (or on a slow connection) could create the same reel twice. The Save button now disables and shows "Saving…" while the reel is being saved. The Clear button also asks for confirmation before wiping the form.
+
+### 9. Bulk approve shows how many reels will be approved
+The confirmation message on "Approve All Matching" now states the exact number of reels it will approve, instead of a generic warning.
+
+### 10. Better feedback and accessibility touches
+Dashboard filters show a loading state while applying; empty lists across the dashboard and Materials page now show clear icons, explanations, and action buttons; screen-reader support improved for notifications and approval checkboxes.
+
+---
+
 ## 2026-06-20
 
 **Commits:** `bd3c802`, `8465514`, `5ff0f7f`, `9f1fc1d`, `6e08d80`, `8f422fc`, `5e0223e`, `b721285`, `de13bf4`
