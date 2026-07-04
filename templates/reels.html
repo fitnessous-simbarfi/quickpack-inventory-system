@@ -74,13 +74,13 @@
                             </td>
                             <td><strong>{{ gsm_val }} GSM</strong></td>
                             <td class="text-center"><span class="badge bg-primary">{{ count }}</span></td>
-                            <td class="text-end"><strong>{{ weight|to_tons }}</strong></td>
+                            <td class="text-end"><strong>{{ weight|format_kg }}</strong></td>
                             <td class="pe-3">
                                 <div class="progress" style="height: 22px;">
                                     {% set pct = (weight / max_weight * 100)|round(0)|int %}
                                     <div class="progress-bar {% if loop.index == 1 %}bg-success{% elif loop.index <= 3 %}bg-primary{% else %}bg-secondary{% endif %}"
                                          style="width: {{ pct }}%;" role="progressbar">
-                                        {{ weight|to_tons }} kg
+                                        {{ weight|format_kg }} kg
                                     </div>
                                 </div>
                             </td>
@@ -296,17 +296,17 @@
                             <thead>
                                 <tr>
                                     <th>Reel ID</th>
-                                    <th>Vendor</th>
-                                    <th>Paper Type</th>
+                                    <th class="d-none d-md-table-cell">Vendor</th>
+                                    <th class="d-none d-md-table-cell">Paper Type</th>
                                     <th>GSM</th>
-                                    <th>Width</th>
-                                    <th class="text-end">Initial</th>
+                                    <th class="d-none d-lg-table-cell">Width</th>
+                                    <th class="text-end d-none d-lg-table-cell">Initial</th>
                                     <th class="text-end">Current</th>
                                     <th>Status</th>
-                                    <th>Invoice</th>
-                                    <th>Received</th>
+                                    <th class="d-none d-md-table-cell">Invoice</th>
+                                    <th class="d-none d-md-table-cell">Received</th>
                                     {% if current_status == 'consumed' %}
-                                    <th>Consumed</th>
+                                    <th class="d-none d-md-table-cell">Consumed</th>
                                     {% endif %}
                                     <th class="text-center">Actions</th>
                                 </tr>
@@ -320,17 +320,17 @@
                                             {{ reel.reel_id_number }}
                                         </a>
                                     </td>
-                                    <td class="text-muted-col">{{ reel.vendor.name }}</td>
-                                    <td class="text-muted-col">{{ reel.material_type.name }}</td>
+                                    <td class="text-muted-col d-none d-md-table-cell">{{ reel.vendor.name }}</td>
+                                    <td class="text-muted-col d-none d-md-table-cell">{{ reel.material_type.name }}</td>
                                     <td><span class="badge reel-gsm-badge">{{ reel.grade.gsm_value|int }}</span></td>
-                                    <td class="text-muted-col">{{ reel.reel_width|int }} mm</td>
-                                    <td class="text-end text-muted-col">{{ reel.initial_weight|to_tons }}</td>
-                                    <td class="text-end fw-semibold">{{ reel.current_weight|to_tons }}</td>
+                                    <td class="text-muted-col d-none d-lg-table-cell">{{ reel.reel_width|int }} mm</td>
+                                    <td class="text-end text-muted-col d-none d-lg-table-cell">{{ reel.initial_weight|format_kg }}</td>
+                                    <td class="text-end fw-semibold">{{ reel.current_weight|format_kg }}</td>
                                     <td>{{ ui.status_badge(reel.status) }}</td>
-                                    <td class="text-muted-col">{{ reel.invoice_number or '—' }}</td>
-                                    <td class="text-muted-col">{{ reel.date_received.strftime('%d %b %Y') }}</td>
+                                    <td class="text-muted-col d-none d-md-table-cell">{{ reel.invoice_number or '—' }}</td>
+                                    <td class="text-muted-col d-none d-md-table-cell">{{ reel.date_received.strftime('%d %b %Y') }}</td>
                                     {% if current_status == 'consumed' %}
-                                    <td class="text-muted-col">
+                                    <td class="text-muted-col d-none d-md-table-cell">
                                         {% if consumed_dates.get(reel.id) %}
                                         {{ consumed_dates[reel.id].strftime('%d %b %Y') }}
                                         {% else %}—{% endif %}

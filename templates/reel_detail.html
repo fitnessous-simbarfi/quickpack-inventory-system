@@ -102,9 +102,9 @@
                                     <span class="badge bg-secondary">Consumed</span>
                                     {% endif %}
                                 </td>
-                                <td class="text-end">{{ m.weight_before|to_tons }}</td>
-                                <td class="text-end">{{ m.weight_used|to_tons }}</td>
-                                <td class="text-end">{{ m.weight_after|to_tons }}</td>
+                                <td class="text-end">{{ m.weight_before|format_kg }}</td>
+                                <td class="text-end">{{ m.weight_used|format_kg }}</td>
+                                <td class="text-end">{{ m.weight_after|format_kg }}</td>
                                 <td>{{ m.performed_by_user.full_name }}</td>
                                 <td>{{ m.notes or '-' }}</td>
                             </tr>
@@ -133,11 +133,11 @@
                 <h6 class="text-muted">Weight Summary</h6>
                 <div class="row text-center">
                     <div class="col-6">
-                        <h4>{{ reel.initial_weight|to_tons }} kg</h4>
+                        <h4>{{ reel.initial_weight|format_kg }} kg</h4>
                         <small class="text-muted">Initial (kg)</small>
                     </div>
                     <div class="col-6">
-                        <h4>{{ reel.current_weight|to_tons }} kg</h4>
+                        <h4>{{ reel.current_weight|format_kg }} kg</h4>
                         <small class="text-muted">Current (kg)</small>
                     </div>
                 </div>
@@ -154,7 +154,7 @@
                 </div>
                 <div class="text-center mt-2">
                     <small class="text-muted">
-                        Used: {{ (reel.initial_weight - reel.current_weight)|to_tons }} kg
+                        Used: {{ (reel.initial_weight - reel.current_weight)|format_kg }} kg
                     </small>
                 </div>
             </div>

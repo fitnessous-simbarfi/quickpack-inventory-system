@@ -286,7 +286,7 @@
             <div class="card-body py-2">
                 <h6 class="mb-0">Total Weight</h6>
                 <h3 class="mb-0">
-                    {{ grand_total|to_tons }} kg
+                    {{ grand_total|format_kg }} kg
                     {% if month_filter and prev_grand_total != grand_total %}
                     <small class="fs-6">
                         ({% if grand_total > prev_grand_total %}+{% endif %}{{ (grand_total - prev_grand_total)|comma

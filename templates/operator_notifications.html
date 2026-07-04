@@ -79,7 +79,7 @@
                                 <td>{{ reel.grade.gsm_value|int }} GSM</td>
                                 <td>{{ reel.reel_width|int }} mm</td>
                                 <td class="text-muted small">{{ reel.invoice_number or '—' }}</td>
-                                <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                                <td class="text-end">{{ reel.current_weight|format_kg }}</td>
                                 <td>
                                     {% if reel.status == 'needs_revision' %}
                                     <span class="badge bg-secondary">Needs Revision</span>
@@ -239,7 +239,7 @@
                                 <td>{{ reel.material_type.name }}</td>
                                 <td>{{ reel.grade.gsm_value|int }} GSM</td>
                                 <td>{{ reel.reel_width|int }} mm</td>
-                                <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                                <td class="text-end">{{ reel.current_weight|format_kg }}</td>
                                 <td class="text-muted small">{{ reel.current_machine.name if reel.current_machine else '—' }}</td>
                             </tr>
                             {% endfor %}
@@ -311,7 +311,7 @@
                                 <td>{{ reel.material_type.name }}</td>
                                 <td>{{ reel.grade.gsm_value|int }} GSM</td>
                                 <td>{{ reel.reel_width|int }} mm</td>
-                                <td class="text-end">{{ reel.current_weight|to_tons }}</td>
+                                <td class="text-end">{{ reel.current_weight|format_kg }}</td>
                                 <td class="text-muted small">{{ reel.updated_at.strftime('%d %b %Y') }}</td>
                             </tr>
                             {% endfor %}

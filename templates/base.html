@@ -156,31 +156,6 @@
                     </li>
                     {% endif %}
 
-                    {% if session.role == 'operator' and rejected_reel_count > 0 %}
-                    <li class="nav-item">
-                        <a class="nav-link text-warning fw-semibold {% if request.endpoint == 'rejected_reels' %}active{% endif %}"
-                           href="{{ url_for('rejected_reels') }}">
-                            <i class="bi bi-x-circle-fill"></i> Rejected Reels
-                            <span class="badge bg-danger ms-1">{{ rejected_reel_count }}</span>
-                        </a>
-                    </li>
-                    {% endif %}
-
-                    {% if session.role == 'operator' %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="suggestDropdown" role="button"
-                            data-bs-toggle="dropdown">
-                            <i class="bi bi-lightbulb"></i> Suggest Data
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><h6 class="dropdown-header">Submit for Approval</h6></li>
-                            <li><a class="dropdown-item" href="{{ url_for('suggest_master_data', type='vendor') }}"><i class="bi bi-building"></i> New Vendor</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('suggest_master_data', type='material_type') }}"><i class="bi bi-box"></i> New Material Type</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('suggest_master_data', type='grade') }}"><i class="bi bi-star"></i> New GSM/Grade</a></li>
-                        </ul>
-                    </li>
-                    {% endif %}
-
                     {% if session.role == 'admin' %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="reportsDropdown" role="button"
@@ -221,7 +196,7 @@
                     <li class="nav-item me-2">
                         <a class="nav-link position-relative" href="{{ url_for('notifications_page') }}" title="Notifications" aria-label="Notifications">
                             <i class="bi bi-bell fs-5" aria-hidden="true"></i>
-                            <span id="notif-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem"></span>
+                            <span id="notif-badge" aria-live="polite" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem"></span>
                         </a>
                     </li>
                     <li class="nav-item dropdown">

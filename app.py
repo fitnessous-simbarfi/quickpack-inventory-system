@@ -78,9 +78,28 @@ def comma_filter(value):
         return value
 
 
-@app.template_filter('to_tons')
-def to_tons_filter(value):
-    """Format kg weight with commas and no decimals: 1523 -> 1,523"""
+@app.template_filter('human_date')
+def human_date_filter(value):
+    """Format a date/datetime as '03 Jul 2026' — the app-wide date style."""
+    try:
+        return value.strftime('%d %b %Y')
+    except AttributeError:
+        return value or '—'
+
+
+@app.template_filter('human_dt')
+def human_dt_filter(value):
+    """Format a datetime as '03 Jul 2026 14:30' — the app-wide datetime style."""
+    try:
+        return value.strftime('%d %b %Y %H:%M')
+    except AttributeError:
+        return value or '—'
+
+
+@app.template_filter('format_kg')
+def format_kg_filter(value):
+    """Format kg weight with commas and no decimals: 1523 -> 1,523.
+    Note: does NOT convert units — input and output are both kg."""
     try:
         return "{:,.0f}".format(float(value))
     except (ValueError, TypeError):
@@ -3381,8 +3400,14 @@ def monthly_report():
     year_val = request.form.get('report_year') or request.args.get('year')
     month_val = request.form.get('report_month') or request.args.get('month')
     if year_val and month_val:
-        report_year = int(year_val)
-        report_month = int(month_val)
+        try:
+            report_year = int(year_val)
+            report_month = int(month_val)
+            if not (2000 <= report_year <= 2100 and 1 <= report_month <= 12):
+                raise ValueError
+        except (ValueError, TypeError):
+            flash('Invalid year or month selected.', 'warning')
+            return redirect(url_for('monthly_report'))
 
         # Month date range
         _, last_day = calendar.monthrange(report_year, report_month)

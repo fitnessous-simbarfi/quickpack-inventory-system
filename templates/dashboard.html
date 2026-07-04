@@ -14,14 +14,14 @@
 <!-- Statistics Cards -->
 <div class="row mb-4">
     <div class="col-md-3 mb-3">
-        <div class="card bg-success text-white h-100">
+        <div class="card stat-card stat-success h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="card-subtitle mb-2">Reels in Inventory</h6>
                         <h2 class="card-title mb-0">{{ reels_in_inventory }}</h2>
                     </div>
-                    <div class="fs-1">
+                    <div class="stat-icon">
                         <i class="bi bi-vinyl"></i>
                     </div>
                 </div>
@@ -33,14 +33,14 @@
     </div>
 
     <div class="col-md-3 mb-3">
-        <div class="card bg-warning text-white h-100">
+        <div class="card stat-card stat-warning h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="card-subtitle mb-2">Reels in Production</h6>
                         <h2 class="card-title mb-0">{{ reels_in_production }}</h2>
                     </div>
-                    <div class="fs-1">
+                    <div class="stat-icon">
                         <i class="bi bi-gear-wide-connected"></i>
                     </div>
                 </div>
@@ -52,14 +52,14 @@
     </div>
 
     <div class="col-md-3 mb-3">
-        <div class="card bg-primary text-white h-100">
+        <div class="card stat-card stat-primary h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="card-subtitle mb-2">Weight in Inventory</h6>
-                        <h2 class="card-title mb-0">{{ weight_in_inventory|to_tons }}</h2>
+                        <h2 class="card-title mb-0">{{ weight_in_inventory|format_kg }}</h2>
                     </div>
-                    <div class="fs-1">
+                    <div class="stat-icon">
                         <i class="bi bi-box-seam"></i>
                     </div>
                 </div>
@@ -71,14 +71,14 @@
     </div>
 
     <div class="col-md-3 mb-3">
-        <div class="card bg-info text-white h-100">
+        <div class="card stat-card stat-info h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="card-subtitle mb-2">Weight in Production</h6>
-                        <h2 class="card-title mb-0">{{ weight_in_production|to_tons }}</h2>
+                        <h2 class="card-title mb-0">{{ weight_in_production|format_kg }}</h2>
                     </div>
-                    <div class="fs-1">
+                    <div class="stat-icon">
                         <i class="bi bi-gear"></i>
                     </div>
                 </div>
@@ -98,7 +98,15 @@
                 <i class="bi bi-activity"></i> Daily Inventory Utilization (This Month)
             </div>
             <div class="card-body">
+                {% if daily_utilization %}
                 <canvas id="dailyUtilChart" height="80"></canvas>
+                {% else %}
+                <div class="empty-state">
+                    <i class="bi bi-bar-chart"></i>
+                    <h6>No utilization data yet</h6>
+                    <p>Data will appear here once reels are sent to production this month.</p>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -109,7 +117,15 @@
                 <i class="bi bi-pie-chart"></i> Material Distribution (Inventory)
             </div>
             <div class="card-body">
+                {% if material_distribution %}
                 <canvas id="materialPieChart"></canvas>
+                {% else %}
+                <div class="empty-state">
+                    <i class="bi bi-pie-chart"></i>
+                    <h6>No inventory data</h6>
+                    <p>Add reels to inventory to see the material breakdown.</p>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -123,7 +139,15 @@
                 <i class="bi bi-graph-up"></i> Monthly Reels Received (Last 6 Months)
             </div>
             <div class="card-body">
+                {% if monthly_data %}
                 <canvas id="monthlyChart" height="100"></canvas>
+                {% else %}
+                <div class="empty-state">
+                    <i class="bi bi-graph-up"></i>
+                    <h6>No receiving history</h6>
+                    <p>Monthly totals will appear once reels have been received.</p>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -133,7 +157,15 @@
                 <i class="bi bi-building"></i> Reels Per Vendor (By Status)
             </div>
             <div class="card-body">
+                {% if vendor_chart_data and vendor_chart_data.labels %}
                 <canvas id="vendorChart" height="100"></canvas>
+                {% else %}
+                <div class="empty-state">
+                    <i class="bi bi-building"></i>
+                    <h6>No vendor data</h6>
+                    <p>Vendor totals will appear once reels have been received.</p>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -183,7 +215,7 @@
                                         </td>
                                         <td>{{ t.reel.material_type.name }}</td>
                                         <td>{{ t.reel.vendor.name }}</td>
-                                        <td>{{ t.sent_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                        <td>{{ t.sent_at|human_dt }}</td>
                                         <td>
                                             {% if t.days > 0 %}
                                             <span class="badge {% if t.days >= 3 %}bg-danger{% elif t.days >= 1 %}bg-warning text-dark{% else %}bg-info{% endif %}">
@@ -199,8 +231,13 @@
                             </table>
                         </div>
                         {% else %}
-                        <div class="alert alert-light border mb-0">
-                            <small><i class="bi bi-info-circle"></i> No reels currently in production.</small>
+                        <div class="empty-state empty-state-sm">
+                            <i class="bi bi-gear-wide-connected"></i>
+                            <h6>No reels in production</h6>
+                            <p>Reels appear here after they are sent to production.</p>
+                            <a href="{{ url_for('send_to_production') }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-box-arrow-right"></i> Send to Production
+                            </a>
                         </div>
                         {% endif %}
                     </div>
@@ -228,8 +265,8 @@
                                                 <strong>{{ t.reel.reel_id_number }}</strong>
                                             </a>
                                         </td>
-                                        <td>{{ t.sent_at.strftime('%m-%d %H:%M') }}</td>
-                                        <td>{{ t.returned_at.strftime('%m-%d %H:%M') }}</td>
+                                        <td>{{ t.sent_at.strftime('%d %b %H:%M') }}</td>
+                                        <td>{{ t.returned_at.strftime('%d %b %H:%M') }}</td>
                                         <td>
                                             {% if t.days > 0 %}
                                             <span class="badge {% if t.days >= 3 %}bg-danger{% elif t.days >= 1 %}bg-warning text-dark{% else %}bg-info{% endif %}">
@@ -241,7 +278,7 @@
                                         </td>
                                         <td>
                                             {% if t.weight_used > 0 %}
-                                            {{ t.weight_used|to_tons }} kg
+                                            {{ t.weight_used|format_kg }} kg
                                             {% else %}-{% endif %}
                                         </td>
                                     </tr>
@@ -250,8 +287,10 @@
                             </table>
                         </div>
                         {% else %}
-                        <div class="alert alert-light border mb-0">
-                            <small><i class="bi bi-info-circle"></i> No completed production cycles yet.</small>
+                        <div class="empty-state empty-state-sm">
+                            <i class="bi bi-check-circle"></i>
+                            <h6>No completed cycles yet</h6>
+                            <p>Returns will show here once reels come back from production.</p>
                         </div>
                         {% endif %}
                     </div>
@@ -270,9 +309,10 @@
             </div>
             <div class="card-body">
                 <!-- Filter Controls -->
-                <form method="GET" action="{{ url_for('dashboard') }}" class="row g-2 mb-3">
+                <form method="GET" action="{{ url_for('dashboard') }}" class="row g-2 mb-3"
+                      onchange="this.classList.add('form-loading'); this.submit();">
                     <div class="col-md-3">
-                        <select class="form-select form-select-sm" name="vendor_id" onchange="this.form.submit()">
+                        <select class="form-select form-select-sm" name="vendor_id" aria-label="Filter by vendor">
                             <option value="">All Vendors</option>
                             {% for v in filter_vendors %}
                             <option value="{{ v.id }}" {% if request.args.get('vendor_id') == v.id|string %}selected{% endif %}>{{ v.name }}</option>
@@ -280,7 +320,7 @@
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <select class="form-select form-select-sm" name="material_type_id" onchange="this.form.submit()">
+                        <select class="form-select form-select-sm" name="material_type_id" aria-label="Filter by paper type">
                             <option value="">All Paper Types</option>
                             {% for mt in filter_material_types %}
                             <option value="{{ mt.id }}" {% if request.args.get('material_type_id') == mt.id|string %}selected{% endif %}>{{ mt.name }}</option>
@@ -288,7 +328,7 @@
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <select class="form-select form-select-sm" name="grade_id" onchange="this.form.submit()">
+                        <select class="form-select form-select-sm" name="grade_id" aria-label="Filter by GSM grade">
                             <option value="">All GSM</option>
                             {% for g in filter_grades %}
                             <option value="{{ g.id }}" {% if request.args.get('grade_id') == g.id|string %}selected{% endif %}>{{ g.gsm_value|int }} GSM</option>
@@ -318,7 +358,7 @@
                         <tbody>
                             {% for m in recent_movements %}
                             <tr>
-                                <td>{{ m.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>{{ m.timestamp|human_dt }}</td>
                                 <td>
                                     <a href="{{ url_for('reel_detail', reel_id=m.reel.id) }}">
                                         <strong>{{ m.reel.reel_id_number }}</strong>
@@ -336,9 +376,9 @@
                                     {% endif %}
                                 </td>
                                 <td>{{ m.reel.vendor.name }}</td>
-                                <td class="text-end">{{ m.weight_before|to_tons }}</td>
-                                <td class="text-end">{{ m.weight_used|to_tons }}</td>
-                                <td class="text-end">{{ m.weight_after|to_tons }}</td>
+                                <td class="text-end">{{ m.weight_before|format_kg }}</td>
+                                <td class="text-end">{{ m.weight_used|format_kg }}</td>
+                                <td class="text-end">{{ m.weight_after|format_kg }}</td>
                                 <td>{{ m.performed_by_user.full_name }}</td>
                             </tr>
                             {% endfor %}
@@ -346,8 +386,13 @@
                     </table>
                 </div>
                 {% else %}
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i> No movements found. <a href="{{ url_for('add_reel') }}">Add your first reel</a>
+                <div class="empty-state">
+                    <i class="bi bi-clock-history"></i>
+                    <h6>No movements found</h6>
+                    <p>Try adjusting the filters above, or add a reel to get started.</p>
+                    <a href="{{ url_for('add_reel') }}" class="btn btn-sm btn-success">
+                        <i class="bi bi-plus-circle"></i> Add New Reel
+                    </a>
                 </div>
                 {% endif %}
             </div>
@@ -370,11 +415,11 @@
 {% block extra_js %}
 <script>
 // --- Daily Inventory Utilization Chart ---
-const utilCtx = document.getElementById('dailyUtilChart').getContext('2d');
+const utilCanvas = document.getElementById('dailyUtilChart');
 const utilData = {{ daily_utilization | tojson }};
 // Each item: [date, weight_sent, weight_used, utilization_pct, prod_count]
 
-new Chart(utilCtx, {
+if (utilCanvas) new Chart(utilCanvas.getContext('2d'), {
     type: 'bar',
     data: {
         labels: utilData.map(item => item[0].slice(5)),
@@ -429,7 +474,7 @@ new Chart(utilCtx, {
 });
 
 // --- Monthly Chart (Reels received last 6 months) ---
-const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+const monthlyCanvas = document.getElementById('monthlyChart');
 const monthlyData = {{ monthly_data | tojson }};
 
 const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -438,7 +483,7 @@ const monthLabels = monthlyData.map(item => {
     return monthNames[parseInt(parts[1]) - 1] + ' ' + parts[0];
 });
 
-new Chart(monthlyCtx, {
+if (monthlyCanvas) new Chart(monthlyCanvas.getContext('2d'), {
     type: 'bar',
     data: {
         labels: monthLabels,
@@ -485,10 +530,10 @@ new Chart(monthlyCtx, {
 });
 
 // --- Vendor Grouped Bar Chart (Reels per vendor by status) ---
-const vendorCtx = document.getElementById('vendorChart').getContext('2d');
+const vendorCanvas = document.getElementById('vendorChart');
 const vendorData = {{ vendor_chart_data | tojson }};
 
-new Chart(vendorCtx, {
+if (vendorCanvas) new Chart(vendorCanvas.getContext('2d'), {
     type: 'bar',
     data: {
         labels: vendorData.labels,
@@ -534,7 +579,7 @@ new Chart(vendorCtx, {
 });
 
 // --- Material Distribution Pie Chart ---
-const pieCtx = document.getElementById('materialPieChart').getContext('2d');
+const pieCanvas = document.getElementById('materialPieChart');
 const materialData = {{ material_distribution | tojson }};
 
 const matColors = [
@@ -550,7 +595,7 @@ const matColors = [
     'rgba(85, 107, 47, 0.8)'
 ];
 
-new Chart(pieCtx, {
+if (pieCanvas) new Chart(pieCanvas.getContext('2d'), {
     type: 'doughnut',
     data: {
         labels: materialData.map(item => item[0]),

@@ -362,12 +362,12 @@ main hr {
     border-radius: 6px;
 }
 
-/* Icon-only action buttons (View / Edit / Delete in tables) */
+/* Icon-only action buttons (View / Edit / Delete in tables) — 44px touch target */
 .btn-sm.btn-info,
 .btn-sm.btn-warning,
 .btn-sm.btn-danger {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -716,6 +716,99 @@ canvas {
     background-color: transparent;
     color: rgba(255,255,255,0.35);
     border-color: rgba(255,255,255,0.15);
+}
+
+/* ============================================================================
+   STAT CARDS — brand-styled dashboard/report summary cards
+   ============================================================================ */
+
+/* White cards with a colored top accent + icon; dark text keeps AA contrast
+   (replaces the old bg-warning/bg-info + white-text cards that failed it). */
+.stat-card {
+    border-top: 3px solid var(--brand-navy);
+    background-color: #fff;
+}
+
+.stat-card h6 {
+    color: var(--brand-text-muted);
+    opacity: 1;
+}
+
+.stat-card h2 {
+    color: var(--brand-text);
+}
+
+.stat-card .card-footer small {
+    color: var(--brand-text-muted);
+    font-weight: 500;
+}
+
+.stat-card .stat-icon {
+    font-size: 2.75rem;
+    line-height: 1;
+    opacity: 0.85;
+}
+
+.stat-success { border-top-color: var(--success-color); }
+.stat-success .stat-icon { color: var(--success-color); }
+
+.stat-warning { border-top-color: var(--warning-color); }
+.stat-warning .stat-icon { color: var(--brand-accent-text); }
+
+.stat-primary { border-top-color: var(--brand-navy); }
+.stat-primary .stat-icon { color: var(--brand-navy); }
+
+.stat-info { border-top-color: var(--info-color); }
+.stat-info .stat-icon { color: var(--info-color); }
+
+.stat-danger { border-top-color: var(--danger-color); }
+.stat-danger .stat-icon { color: var(--danger-color); }
+
+/* ============================================================================
+   EMPTY STATES — icon + title + description (+ optional CTA)
+   ============================================================================ */
+
+.empty-state {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--brand-text-muted);
+}
+
+.empty-state i {
+    display: block;
+    font-size: 2.5rem;
+    opacity: 0.35;
+    margin-bottom: 0.5rem;
+}
+
+.empty-state h6 {
+    color: var(--brand-text);
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 0.25rem;
+}
+
+.empty-state p {
+    font-size: 0.85rem;
+    margin-bottom: 0.75rem;
+}
+
+.empty-state-sm {
+    padding: 1.25rem 1rem;
+}
+
+.empty-state-sm i {
+    font-size: 1.75rem;
+}
+
+/* ============================================================================
+   LOADING FEEDBACK — auto-submitting filter forms
+   ============================================================================ */
+
+.form-loading {
+    opacity: 0.55;
+    pointer-events: none;
+    cursor: wait;
 }
 
 /* ============================================================================

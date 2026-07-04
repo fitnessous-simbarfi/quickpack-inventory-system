@@ -95,7 +95,7 @@
                                 Reel Weight (kg) <span class="text-danger">*</span>
                             </label>
                             <input type="number" class="form-control" id="reel_weight" name="reel_weight"
-                                   step="1" min="1" value="{{ reel.initial_weight|to_tons }}" required>
+                                   step="1" min="1" value="{{ reel.initial_weight|format_kg }}" required>
                         </div>
                     </div>
 

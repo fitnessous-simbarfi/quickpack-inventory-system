@@ -57,16 +57,16 @@
 <!-- Summary Cards — always show totals, not just the current page -->
 <div class="row mb-3">
     <div class="col-md-3">
-        <div class="card bg-success text-white">
+        <div class="card stat-card stat-success">
             <div class="card-body">
                 <h6>Reels Received</h6>
                 <h2>{{ received_total }}</h2>
-                <small>{{ total_weight_received|to_tons }} kg</small>
+                <small>{{ total_weight_received|format_kg }} kg</small>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card bg-warning text-white">
+        <div class="card stat-card stat-warning">
             <div class="card-body">
                 <h6>Sent to Production</h6>
                 <h2>{{ reels_sent|length }}</h2>
@@ -75,7 +75,7 @@
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card bg-primary text-white">
+        <div class="card stat-card stat-primary">
             <div class="card-body">
                 <h6>Returned from Production</h6>
                 <h2>{{ reels_returned|length }}</h2>
@@ -84,11 +84,11 @@
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card bg-danger text-white">
+        <div class="card stat-card stat-danger">
             <div class="card-body">
                 <h6>Weight Consumed</h6>
-                <h2>{{ total_weight_consumed|to_tons }}</h2>
-                <small>t total</small>
+                <h2>{{ total_weight_consumed|format_kg }}</h2>
+                <small>kg total</small>
             </div>
         </div>
     </div>
@@ -115,9 +115,9 @@
                         <tbody>
                             {% for date, count, weight in daily_breakdown %}
                             <tr>
-                                <td>{{ date.strftime('%Y-%m-%d') }}</td>
+                                <td>{{ date|human_date }}</td>
                                 <td class="text-end">{{ count }}</td>
-                                <td class="text-end">{{ weight|to_tons }}</td>
+                                <td class="text-end">{{ weight|format_kg }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -125,7 +125,7 @@
                             <tr>
                                 <td><strong>Total</strong></td>
                                 <td class="text-end"><strong>{{ received_total }}</strong></td>
-                                <td class="text-end"><strong>{{ total_weight_received|to_tons }} kg</strong></td>
+                                <td class="text-end"><strong>{{ total_weight_received|format_kg }} kg</strong></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -173,15 +173,15 @@
                                 <td>{{ reel.material_type.name }}</td>
                                 <td>{{ reel.grade.gsm_value|int }}</td>
                                 <td>{{ reel.reel_width|int }} mm</td>
-                                <td class="text-end">{{ reel.initial_weight|to_tons }}</td>
-                                <td>{{ reel.date_received.strftime('%Y-%m-%d') }}</td>
+                                <td class="text-end">{{ reel.initial_weight|format_kg }}</td>
+                                <td>{{ reel.date_received|human_date }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
                                 <td colspan="5"><strong>Total Received</strong></td>
-                                <td class="text-end"><strong>{{ total_weight_received|to_tons }} kg</strong></td>
+                                <td class="text-end"><strong>{{ total_weight_received|format_kg }} kg</strong></td>
                                 <td></td>
                             </tr>
                         </tfoot>
@@ -247,7 +247,7 @@
                         <tbody>
                             {% for m in movements_page_items %}
                             <tr>
-                                <td>{{ m.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>{{ m.timestamp|human_dt }}</td>
                                 <td>
                                     <a href="{{ url_for('reel_detail', reel_id=m.reel.id) }}">
                                         <strong>{{ m.reel.reel_id_number }}</strong>
@@ -260,9 +260,9 @@
                                     <span class="badge bg-secondary">Consumed</span>
                                     {% endif %}
                                 </td>
-                                <td class="text-end">{{ m.weight_before|to_tons }}</td>
-                                <td class="text-end">{{ m.weight_used|to_tons }}</td>
-                                <td class="text-end">{{ m.weight_after|to_tons }}</td>
+                                <td class="text-end">{{ m.weight_before|format_kg }}</td>
+                                <td class="text-end">{{ m.weight_used|format_kg }}</td>
+                                <td class="text-end">{{ m.weight_after|format_kg }}</td>
                                 <td>{{ m.performed_by_user.full_name }}</td>
                             </tr>
                             {% endfor %}
@@ -270,7 +270,7 @@
                         <tfoot class="table-light">
                             <tr>
                                 <td colspan="4"><strong>Total Consumed</strong></td>
-                                <td class="text-end"><strong>{{ total_weight_consumed|to_tons }} kg</strong></td>
+                                <td class="text-end"><strong>{{ total_weight_consumed|format_kg }} kg</strong></td>
                                 <td colspan="2"></td>
                             </tr>
                         </tfoot>

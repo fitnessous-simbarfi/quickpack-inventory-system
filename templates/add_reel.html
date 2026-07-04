@@ -170,7 +170,7 @@
                                 <i class="bi bi-arrow-counterclockwise"></i> Clear
                             </button>
                         </div>
-                        <button type="submit" class="btn btn-success">
+                        <button type="submit" class="btn btn-success" id="saveReelBtn">
                             <i class="bi bi-save"></i> Save Reel
                         </button>
                     </div>
@@ -222,6 +222,7 @@
 {% block extra_js %}
 <script>
 function clearForm() {
+    if (!confirm('Clear all entered data? This cannot be undone.')) return;
     const form = document.getElementById('addReelForm');
     form.reset();
     // Reset selects to default
@@ -229,5 +230,15 @@ function clearForm() {
     // Reset date to today
     document.getElementById('date_received').value = '{{ today }}';
 }
+
+// Prevent duplicate reel entries from double-clicks or slow submissions
+document.getElementById('addReelForm').addEventListener('submit', function () {
+    const btn = document.getElementById('saveReelBtn');
+    // Delay the disable so the button's value (if any) is still submitted
+    setTimeout(function () {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving…';
+    }, 0);
+});
 </script>
 {% endblock %}

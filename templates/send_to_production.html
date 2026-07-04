@@ -109,7 +109,7 @@
                                     <td>{{ reel.material_type.name }}</td>
                                     <td>{{ reel.grade.gsm_value|int }}</td>
                                     <td>{{ reel.reel_width|int }} mm</td>
-                                    <td class="text-end">{{ reel.current_weight|to_tons }} kg</td>
+                                    <td class="text-end">{{ reel.current_weight|format_kg }} kg</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
