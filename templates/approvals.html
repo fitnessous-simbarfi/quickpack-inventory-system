@@ -753,4 +753,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var inv = document.getElementById('bulkInvoiceInput');
     if (inv && params.get('invoice_filter')) {
         inv.focus();
-        inv.setSelect
+        inv.setSelectionRange(inv.value.length, inv.value.length);
+    }
+});
+</script>
+{% endblock %}
