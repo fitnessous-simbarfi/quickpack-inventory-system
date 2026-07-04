@@ -5,6 +5,14 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-07-04
+
+### 1. "Consumed reels hidden" notice no longer disappears
+On the Inventory page, the notice telling you how many consumed reels are hidden used to fade away after 5 seconds like a regular alert. It now stays on screen (highlighted in red) until you use the "Show consumed" button or navigate away.
+
+### 2. Vendor Report table now scrolls on narrow screens
+The reel-width breakdown table on the Vendor Report could overflow the screen on phones and tablets. It now scrolls horizontally within its own box instead of breaking the page layout.
+
 ## 2026-07-03
 
 **Commits:** `0892c49`

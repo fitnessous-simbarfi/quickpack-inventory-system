@@ -102,9 +102,9 @@
 {% if hide_consumed and consumed_count > 0 %}
 <div class="row mb-3">
     <div class="col-12">
-        <div class="alert alert-secondary d-flex align-items-center justify-content-between mb-0" role="alert">
+        <div class="alert alert-danger alert-permanent d-flex align-items-center justify-content-between mb-0" role="alert">
             <span><i class="bi bi-eye-slash"></i> <strong>{{ consumed_count }}</strong> consumed reel{{ 's' if consumed_count != 1 else '' }} hidden.</span>
-            <a href="{{ url_for('reels', status='consumed') }}" class="btn btn-sm btn-outline-secondary">
+            <a href="{{ url_for('reels', status='consumed') }}" class="btn btn-sm btn-outline-danger">
                 <i class="bi bi-eye"></i> Show consumed
             </a>
         </div>

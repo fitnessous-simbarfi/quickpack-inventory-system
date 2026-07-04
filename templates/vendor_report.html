@@ -138,31 +138,33 @@
                         </div>
                     </div>
 
-                    <table class="table table-sm table-striped table-hover">
-                        <thead>
-                            <tr>
-                                <th width="40%"><i class="bi bi-rulers"></i> Reel Width (mm)</th>
-                                <th width="30%" class="text-end">Reels</th>
-                                <th width="30%" class="text-end">Weight (kg)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for reel in gsm_data.reel_widths %}
-                            <tr>
-                                <td>{{ reel.reel_width|int }} mm</td>
-                                <td class="text-end">{{ reel.reel_count }}</td>
-                                <td class="text-end">{{ reel.total_weight|format_kg }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                        <tfoot class="table-light">
-                            <tr>
-                                <td><strong>GSM Subtotal</strong></td>
-                                <td class="text-end"><strong>{{ gsm_data.gsm_reel_count }}</strong></td>
-                                <td class="text-end"><strong>{{ gsm_data.gsm_total|format_kg }} kg</strong></td>
-                            </tr>
-                        </tfoot>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th width="40%"><i class="bi bi-rulers"></i> Reel Width (mm)</th>
+                                    <th width="30%" class="text-end">Reels</th>
+                                    <th width="30%" class="text-end">Weight (kg)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for reel in gsm_data.reel_widths %}
+                                <tr>
+                                    <td>{{ reel.reel_width|int }} mm</td>
+                                    <td class="text-end">{{ reel.reel_count }}</td>
+                                    <td class="text-end">{{ reel.total_weight|format_kg }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td><strong>GSM Subtotal</strong></td>
+                                    <td class="text-end"><strong>{{ gsm_data.gsm_reel_count }}</strong></td>
+                                    <td class="text-end"><strong>{{ gsm_data.gsm_total|format_kg }} kg</strong></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
                 </div>
                 {% if not loop.last %}<hr>{% endif %}
                 {% endfor %}
