@@ -8,7 +8,7 @@
         <h2 class="mb-0"><i class="bi bi-bell"></i> Notifications</h2>
         <p class="text-muted mb-0">Your recent activity updates</p>
     </div>
-    {% if total > 0 %}
+    {% if unread_count > 0 %}
     <div class="col-auto">
         <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
             <button type="submit" class="btn btn-outline-secondary btn-sm">
@@ -30,7 +30,8 @@
     <div class="card-body p-0">
         <ul class="list-group list-group-flush">
             {% for n in notifications %}
-            <li class="list-group-item d-flex align-items-start gap-3 py-3 {% if not n.is_read %}bg-light{% endif %}">
+            <li class="list-group-item d-flex align-items-start gap-3 py-3 {% if not n.is_read %}bg-light{% endif %}"
+                id="notif-item-{{ n.id }}">
                 <div class="mt-1">
                     {% if n.notif_type in ('reel_approved', 'master_approved') %}
                     <span class="text-success fs-5"><i class="bi bi-check-circle-fill"></i></span>
@@ -44,10 +45,10 @@
                 </div>
                 <div class="flex-grow-1">
                     <div class="d-flex justify-content-between">
-                        <strong class="{% if not n.is_read %}text-dark{% else %}text-muted{% endif %}">{{ n.title }}</strong>
+                        <strong class="notif-title {% if not n.is_read %}text-dark{% else %}text-muted{% endif %}">{{ n.title }}</strong>
                         <small class="text-muted ms-3 text-nowrap">{{ n.created_at.strftime('%d %b %Y, %H:%M') }}</small>
                     </div>
-                    <p class="mb-0 small {% if n.is_read %}text-muted{% endif %}">{{ n.message }}</p>
+                    <p class="mb-0 small notif-msg {% if n.is_read %}text-muted{% endif %}">{{ n.message }}</p>
                     {% if n.related_id %}
                         {% if n.notif_type in ('reel_approved', 'reel_rejected', 'reel_revisit') %}
                         <a href="{{ url_for('reel_detail', reel_id=n.related_id, ref='notifications') }}"
@@ -58,12 +59,19 @@
                         {% endif %}
                     {% endif %}
                 </div>
-                {% if not n.is_read %}
-                <div class="mt-1">
-                    <span class="badge rounded-pill bg-primary" style="width:10px;height:10px;padding:0;display:inline-block">&nbsp;</span>
+                <div class="mt-1 d-flex flex-column align-items-center gap-1" style="min-width:80px;">
+                    {% if not n.is_read %}
+                    <span class="notif-dot badge rounded-pill bg-primary" style="width:10px;height:10px;padding:0;display:inline-block" aria-hidden="true"></span>
                     <span class="visually-hidden">Unread</span>
+                    <button type="button"
+                            class="btn btn-link btn-sm p-0 notif-mark-read"
+                            data-notif-id="{{ n.id }}"
+                            style="font-size:0.75rem;white-space:nowrap;"
+                            title="Mark as read">
+                        <i class="bi bi-check2"></i> Mark read
+                    </button>
+                    {% endif %}
                 </div>
-                {% endif %}
             </li>
             {% endfor %}
         </ul>
@@ -91,4 +99,43 @@
     {% endif %}
 </div>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var CSRF = (document.querySelector('meta[name="csrf-token"]') || {getAttribute: function() { return ''; }})
+                   .getAttribute('content');
+
+    document.querySelectorAll('.notif-mark-read').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var notifId = this.dataset.notifId;
+            var listItem = document.getElementById('notif-item-' + notifId);
+            var self = this;
+            fetch('/notifications/read/' + notifId, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.ok) return;
+                // Remove unread background
+                if (listItem) {
+                    listItem.classList.remove('bg-light');
+                    var title = listItem.querySelector('.notif-title');
+                    if (title) { title.classList.remove('text-dark'); title.classList.add('text-muted'); }
+                    var msg = listItem.querySelector('.notif-msg');
+                    if (msg) msg.classList.add('text-muted');
+                    // Remove dot and button
+                    var dotCol = self.closest('div');
+                    if (dotCol) dotCol.innerHTML = '';
+                }
+                // Refresh the navbar badge
+                if (typeof window.updateNotifBadge === 'function') window.updateNotifBadge();
+            })
+            .catch(function () {});
+        });
+    });
+})();
+</script>
 {% endblock %}

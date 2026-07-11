@@ -2933,17 +2933,20 @@ def notifications_page():
     """Full notification centre for the current user."""
     page = request.args.get('page', 1, type=int)
     per_page = 20
-    all_notifs = Notification.query.filter_by(user_id=session['user_id'])\
+    user_id = session['user_id']
+    all_notifs = Notification.query.filter_by(user_id=user_id)\
         .order_by(Notification.created_at.desc()).all()
     total = len(all_notifs)
     total_pages = max(1, (total + per_page - 1) // per_page)
     page = min(page, total_pages)
     notifs = all_notifs[(page - 1) * per_page: page * per_page]
+    unread_count = Notification.query.filter_by(user_id=user_id, is_read=False).count()
     return render_template('notifications.html',
                          notifications=notifs,
                          total=total,
                          page=page,
-                         total_pages=total_pages)
+                         total_pages=total_pages,
+                         unread_count=unread_count)
 
 
 @app.route('/my/notifications')

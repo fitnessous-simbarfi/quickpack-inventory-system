@@ -192,12 +192,41 @@
 
                 <!-- User Info and Logout -->
                 <ul class="navbar-nav align-items-center">
-                    <!-- Notification Bell -->
-                    <li class="nav-item me-2">
-                        <a class="nav-link position-relative" href="{{ url_for('notifications_page') }}" title="Notifications" aria-label="Notifications">
+                    <!-- Notification Bell Dropdown -->
+                    <li class="nav-item dropdown me-2">
+                        <a class="nav-link position-relative" href="#"
+                           id="notifDropdown" role="button"
+                           data-bs-toggle="dropdown" aria-expanded="false"
+                           title="Notifications" aria-label="Notifications">
                             <i class="bi bi-bell fs-5" aria-hidden="true"></i>
-                            <span id="notif-badge" aria-live="polite" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="display:none;font-size:0.6rem"></span>
+                            <span id="notif-badge" aria-live="polite"
+                                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                                  style="display:none;font-size:0.6rem"></span>
                         </a>
+                        <div class="dropdown-menu dropdown-menu-end shadow-sm p-0"
+                             style="min-width:300px;max-width:360px;"
+                             aria-labelledby="notifDropdown">
+                            <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center bg-light rounded-top">
+                                <strong class="small">Notifications</strong>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-muted"
+                                        id="notif-mark-all-btn"
+                                        style="display:none;font-size:0.78rem;"
+                                        title="Mark all as read">
+                                    <i class="bi bi-check2-all"></i> Mark all read
+                                </button>
+                            </div>
+                            <div id="notif-dropdown-list" style="max-height:300px;overflow-y:auto;">
+                                <div class="text-center text-muted small py-4">
+                                    <i class="bi bi-bell-slash d-block mb-1"></i>No new notifications
+                                </div>
+                            </div>
+                            <div class="border-top text-center py-2 bg-light rounded-bottom">
+                                <a href="{{ url_for('notifications_page') }}"
+                                   class="small text-decoration-none text-muted">
+                                    View all notifications →
+                                </a>
+                            </div>
+                        </div>
                     </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button"
@@ -296,23 +325,123 @@
     {% if session.user_id %}
     <script>
     (function () {
-        function updateNotifBadge() {
+        var _csrf = (document.querySelector('meta[name="csrf-token"]') || {getAttribute: function(){return '';}})
+                        .getAttribute('content');
+
+        function _esc(s) {
+            return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                            .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        function _typeIcon(t) {
+            if (t === 'reel_approved' || t === 'master_approved')
+                return '<i class="bi bi-check-circle-fill text-success"></i>';
+            if (t === 'reel_rejected' || t === 'master_rejected')
+                return '<i class="bi bi-x-circle-fill text-danger"></i>';
+            if (t === 'reel_revisit')
+                return '<i class="bi bi-arrow-return-left text-warning"></i>';
+            return '<i class="bi bi-info-circle-fill text-info"></i>';
+        }
+
+        function _buildDropdown(items) {
+            var list = document.getElementById('notif-dropdown-list');
+            var markAllBtn = document.getElementById('notif-mark-all-btn');
+            if (!list) return;
+
+            if (!items || items.length === 0) {
+                list.innerHTML = '<div class="text-center text-muted small py-4">'
+                               + '<i class="bi bi-bell-slash d-block mb-1"></i>No new notifications</div>';
+                if (markAllBtn) markAllBtn.style.display = 'none';
+                return;
+            }
+
+            if (markAllBtn) markAllBtn.style.display = '';
+
+            var html = '';
+            items.forEach(function (n) {
+                html += '<div class="d-flex align-items-start px-3 py-2 border-bottom notif-drop-item" data-nid="' + n.id + '">'
+                      + '<div class="me-2 mt-1 flex-shrink-0">' + _typeIcon(n.notif_type) + '</div>'
+                      + '<div class="flex-grow-1 overflow-hidden">'
+                      + '<div class="fw-semibold text-truncate" style="font-size:0.82rem">' + _esc(n.title) + '</div>'
+                      + '<div class="text-muted text-truncate" style="font-size:0.78rem">' + _esc(n.message) + '</div>'
+                      + '<div class="text-muted" style="font-size:0.7rem">' + _esc(n.created_at) + '</div>'
+                      + '</div>'
+                      + '<button type="button" class="btn btn-link btn-sm p-0 ms-2 text-muted flex-shrink-0 notif-drop-mark"'
+                      + ' data-nid="' + n.id + '" title="Mark as read" style="font-size:0.75rem">'
+                      + '<i class="bi bi-check2"></i></button>'
+                      + '</div>';
+            });
+            list.innerHTML = html;
+
+            list.querySelectorAll('.notif-drop-mark').forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    var nid = this.dataset.nid;
+                    var row = list.querySelector('.notif-drop-item[data-nid="' + nid + '"]');
+                    fetch('/notifications/read/' + nid, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': _csrf, 'X-Requested-With': 'XMLHttpRequest' }
+                    })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d.ok) return;
+                        if (row) row.remove();
+                        // If nothing left, show empty state
+                        if (!list.querySelector('.notif-drop-item')) {
+                            list.innerHTML = '<div class="text-center text-muted small py-4">'
+                                           + '<i class="bi bi-bell-slash d-block mb-1"></i>No new notifications</div>';
+                            if (markAllBtn) markAllBtn.style.display = 'none';
+                        }
+                        window.updateNotifBadge();
+                    })
+                    .catch(function () {});
+                });
+            });
+        }
+
+        // Mark-all handler wired once after DOM is ready
+        document.addEventListener('DOMContentLoaded', function () {
+            var markAllBtn = document.getElementById('notif-mark-all-btn');
+            if (!markAllBtn) return;
+            markAllBtn.addEventListener('click', function () {
+                fetch('{{ url_for("mark_all_notifications_read") }}', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': _csrf, 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(function () {
+                    var list = document.getElementById('notif-dropdown-list');
+                    if (list) {
+                        list.innerHTML = '<div class="text-center text-muted small py-4">'
+                                       + '<i class="bi bi-bell-slash d-block mb-1"></i>No new notifications</div>';
+                    }
+                    markAllBtn.style.display = 'none';
+                    var badge = document.getElementById('notif-badge');
+                    if (badge) badge.style.display = 'none';
+                })
+                .catch(function () {});
+            });
+        });
+
+        window.updateNotifBadge = function () {
             fetch('{{ url_for("api_notifications_unread") }}')
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
                     var badge = document.getElementById('notif-badge');
-                    if (!badge) return;
-                    if (data.count > 0) {
-                        badge.textContent = data.count > 99 ? '99+' : data.count;
-                        badge.style.display = '';
-                    } else {
-                        badge.style.display = 'none';
+                    if (badge) {
+                        if (data.count > 0) {
+                            badge.textContent = data.count > 99 ? '99+' : data.count;
+                            badge.style.display = '';
+                        } else {
+                            badge.style.display = 'none';
+                        }
                     }
+                    _buildDropdown(data.items || []);
                 })
                 .catch(function () {});
-        }
-        updateNotifBadge();
-        setInterval(updateNotifBadge, 60000);
+        };
+
+        window.updateNotifBadge();
+        setInterval(window.updateNotifBadge, 60000);
     })();
     </script>
     {% endif %}

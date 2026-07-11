@@ -7,7 +7,15 @@ GitHub commit references for traceability.
 
 ## 2026-07-04
 
-### 1. "Consumed reels hidden" notice no longer disappears
+### 1. Mark notifications as read — all user levels
+Every user (Administrator, Manager, Operator, Viewer) can now mark notifications as read in two ways:
+
+- **Bell dropdown (navbar):** Clicking the bell icon opens a live panel showing your latest unread notifications. Each one has a tick button to mark it read instantly — no page reload. A "Mark all read" button at the top of the panel clears all at once.
+- **Notifications page:** Each unread notification row now has a "Mark read" button on the right. The "Mark all as read" button at the top only appears when you actually have unread notifications.
+
+Marking a notification read removes its blue dot and bold styling immediately.
+
+### 2. "Consumed reels hidden" notice no longer disappears
 On the Inventory page, the notice telling you how many consumed reels are hidden used to fade away after 5 seconds like a regular alert. It now stays on screen (highlighted in red) until you use the "Show consumed" button or navigate away.
 
 ### 2. Master Data buttons no longer squashed
