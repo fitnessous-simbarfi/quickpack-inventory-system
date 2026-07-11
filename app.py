@@ -106,6 +106,34 @@ def format_kg_filter(value):
         return value
 
 
+@app.template_global('pagination_window')
+def pagination_window(current_page, total_pages, window=2):
+    """Return a condensed list of page numbers/ellipsis markers to render in
+    pagination controls, e.g. [1, '…', 4, 5, 6, '…', 42].
+
+    Some tables (Approved/Rejected reel history) accumulate rows indefinitely,
+    so total_pages can grow into the dozens or hundreds. Rendering every page
+    number in that case overflows the pagination bar and breaks the layout.
+    This always keeps the first page, last page, and a small window around the
+    current page, collapsing the rest into an ellipsis.
+    """
+    if total_pages <= 1:
+        return [1]
+    pages = {1, total_pages}
+    for p in range(current_page - window, current_page + window + 1):
+        if 1 <= p <= total_pages:
+            pages.add(p)
+    ordered = sorted(pages)
+    result = []
+    prev = None
+    for p in ordered:
+        if prev is not None and p - prev > 1:
+            result.append('…')
+        result.append(p)
+        prev = p
+    return result
+
+
 # ============================================================================
 # DOMAIN CONSTANTS
 # ============================================================================

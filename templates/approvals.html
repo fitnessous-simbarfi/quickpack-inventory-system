@@ -232,9 +232,9 @@
                 {% if new_total_pages > 1 %}
                 <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
                     <small class="text-muted">{{ new_total }} reels · page {{ new_page }} of {{ new_total_pages }}</small>
-                    <nav><ul class="pagination pagination-sm mb-0">
+                    <nav><ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end">
                         <li class="page-item {% if new_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page-1, prod_page=prod_page, return_page=return_page, md_page=md_page, tab='new') }}">‹</a></li>
-                        {% for p in range(1, new_total_pages + 1) %}<li class="page-item {% if p == new_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=p, prod_page=prod_page, return_page=return_page, md_page=md_page, tab='new') }}">{{ p }}</a></li>{% endfor %}
+                        {% for p in pagination_window(new_page, new_total_pages) %}{% if p == '…' %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if p == new_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=p, prod_page=prod_page, return_page=return_page, md_page=md_page, tab='new') }}">{{ p }}</a></li>{% endif %}{% endfor %}
                         <li class="page-item {% if new_page == new_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page+1, prod_page=prod_page, return_page=return_page, md_page=md_page, tab='new') }}">›</a></li>
                     </ul></nav>
                 </div>
@@ -322,9 +322,9 @@
                 {% if prod_total_pages > 1 %}
                 <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
                     <small class="text-muted">{{ prod_total }} requests · page {{ prod_page }} of {{ prod_total_pages }}</small>
-                    <nav><ul class="pagination pagination-sm mb-0">
+                    <nav><ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end">
                         <li class="page-item {% if prod_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page-1, return_page=return_page, md_page=md_page, tab='prod') }}">‹</a></li>
-                        {% for p in range(1, prod_total_pages + 1) %}<li class="page-item {% if p == prod_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=p, return_page=return_page, md_page=md_page, tab='prod') }}">{{ p }}</a></li>{% endfor %}
+                        {% for p in pagination_window(prod_page, prod_total_pages) %}{% if p == '…' %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if p == prod_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=p, return_page=return_page, md_page=md_page, tab='prod') }}">{{ p }}</a></li>{% endif %}{% endfor %}
                         <li class="page-item {% if prod_page == prod_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page+1, return_page=return_page, md_page=md_page, tab='prod') }}">›</a></li>
                     </ul></nav>
                 </div>
@@ -414,9 +414,9 @@
                 {% if return_total_pages > 1 %}
                 <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
                     <small class="text-muted">{{ return_total }} requests · page {{ return_page }} of {{ return_total_pages }}</small>
-                    <nav><ul class="pagination pagination-sm mb-0">
+                    <nav><ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end">
                         <li class="page-item {% if return_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page-1, md_page=md_page, tab='return') }}">‹</a></li>
-                        {% for p in range(1, return_total_pages + 1) %}<li class="page-item {% if p == return_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=p, md_page=md_page, tab='return') }}">{{ p }}</a></li>{% endfor %}
+                        {% for p in pagination_window(return_page, return_total_pages) %}{% if p == '…' %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if p == return_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=p, md_page=md_page, tab='return') }}">{{ p }}</a></li>{% endif %}{% endfor %}
                         <li class="page-item {% if return_page == return_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page+1, md_page=md_page, tab='return') }}">›</a></li>
                     </ul></nav>
                 </div>
@@ -484,9 +484,9 @@
                 {% if md_total_pages > 1 %}
                 <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
                     <small class="text-muted">{{ md_total }} items · page {{ md_page }} of {{ md_total_pages }}</small>
-                    <nav><ul class="pagination pagination-sm mb-0">
+                    <nav><ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end">
                         <li class="page-item {% if md_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page, md_page=md_page-1, tab='md') }}">‹</a></li>
-                        {% for p in range(1, md_total_pages + 1) %}<li class="page-item {% if p == md_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page, md_page=p, tab='md') }}">{{ p }}</a></li>{% endfor %}
+                        {% for p in pagination_window(md_page, md_total_pages) %}{% if p == '…' %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if p == md_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page, md_page=p, tab='md') }}">{{ p }}</a></li>{% endif %}{% endfor %}
                         <li class="page-item {% if md_page == md_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', new_page=new_page, prod_page=prod_page, return_page=return_page, md_page=md_page+1, tab='md') }}">›</a></li>
                     </ul></nav>
                 </div>
@@ -559,9 +559,9 @@
         {% if app_total_pages > 1 %}
         <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
             <small class="text-muted">{{ app_total }} reels · page {{ app_page }} of {{ app_total_pages }}</small>
-            <nav><ul class="pagination pagination-sm mb-0">
+            <nav><ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end">
                 <li class="page-item {% if app_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page-1, rej_page=rej_page, main_tab='approved') }}">‹</a></li>
-                {% for p in range(1, app_total_pages + 1) %}<li class="page-item {% if p == app_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=p, rej_page=rej_page, main_tab='approved') }}">{{ p }}</a></li>{% endfor %}
+                {% for p in pagination_window(app_page, app_total_pages) %}{% if p == '…' %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if p == app_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=p, rej_page=rej_page, main_tab='approved') }}">{{ p }}</a></li>{% endif %}{% endfor %}
                 <li class="page-item {% if app_page == app_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page+1, rej_page=rej_page, main_tab='approved') }}">›</a></li>
             </ul></nav>
         </div>
@@ -626,9 +626,9 @@
         {% if rej_total_pages > 1 %}
         <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
             <small class="text-muted">{{ rej_total }} reels · page {{ rej_page }} of {{ rej_total_pages }}</small>
-            <nav><ul class="pagination pagination-sm mb-0">
+            <nav><ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end">
                 <li class="page-item {% if rej_page == 1 %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page, rej_page=rej_page-1, main_tab='rejected') }}">‹</a></li>
-                {% for p in range(1, rej_total_pages + 1) %}<li class="page-item {% if p == rej_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page, rej_page=p, main_tab='rejected') }}">{{ p }}</a></li>{% endfor %}
+                {% for p in pagination_window(rej_page, rej_total_pages) %}{% if p == '…' %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if p == rej_page %}active{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page, rej_page=p, main_tab='rejected') }}">{{ p }}</a></li>{% endif %}{% endfor %}
                 <li class="page-item {% if rej_page == rej_total_pages %}disabled{% endif %}"><a class="page-link" href="{{ url_for('approvals', app_page=app_page, rej_page=rej_page+1, main_tab='rejected') }}">›</a></li>
             </ul></nav>
         </div>
