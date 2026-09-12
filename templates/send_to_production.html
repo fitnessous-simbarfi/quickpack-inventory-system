@@ -63,6 +63,16 @@
                                 {% endfor %}
                             </select>
                         </div>
+                        <div class="col-md-3">
+                            <label for="filterWeightMin" class="form-label">Weight Min (kg)</label>
+                            <input type="number" step="0.01" min="0" class="form-control" id="filterWeightMin"
+                                   placeholder="e.g. 100" oninput="filterReels()">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="filterWeightMax" class="form-label">Weight Max (kg)</label>
+                            <input type="number" step="0.01" min="0" class="form-control" id="filterWeightMax"
+                                   placeholder="e.g. 500" oninput="filterReels()">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -96,7 +106,8 @@
                                     data-vendor="{{ reel.vendor.name }}"
                                     data-type="{{ reel.material_type.name }}"
                                     data-gsm="{{ reel.grade.gsm_value|int }}"
-                                    data-width="{{ reel.reel_width|int }}">
+                                    data-width="{{ reel.reel_width|int }}"
+                                    data-weight="{{ reel.current_weight }}">
                                     <td>
                                         <input type="checkbox" name="reel_ids" value="{{ reel.id }}"
                                                class="form-check-input reel-checkbox"
@@ -204,19 +215,24 @@ function filterReels() {
     var type   = document.getElementById('filterType').value;
     var gsm    = document.getElementById('filterGSM').value;
     var width  = document.getElementById('filterWidth').value;
+    var weightMin = parseFloat(document.getElementById('filterWeightMin').value);
+    var weightMax = parseFloat(document.getElementById('filterWeightMax').value);
     var search = document.getElementById('searchReel').value.trim().toLowerCase();
     var rows   = document.querySelectorAll('#reelTable tbody .reel-row');
     var visible = 0;
 
     rows.forEach(function(row) {
+        var weight = parseFloat(row.dataset.weight);
         var matchVendor = !vendor || row.dataset.vendor === vendor;
         var matchType   = !type   || row.dataset.type   === type;
         var matchGSM    = !gsm    || row.dataset.gsm    === gsm;
         var matchWidth  = !width  || row.dataset.width  === width;
+        var matchWeightMin = isNaN(weightMin) || weight >= weightMin;
+        var matchWeightMax = isNaN(weightMax) || weight <= weightMax;
         var matchSearch = !search
             || row.dataset.width.includes(search)
             || row.dataset.gsm.includes(search);
-        var show = matchVendor && matchType && matchGSM && matchWidth && matchSearch;
+        var show = matchVendor && matchType && matchGSM && matchWidth && matchWeightMin && matchWeightMax && matchSearch;
         row.style.display = show ? '' : 'none';
         if (show) visible++;
     });

@@ -5,7 +5,33 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-09-12
+
+### Filter by weight added — Inventory and Send to Production
+- **View All Reels:** The Filters panel now has "Weight Min (kg)" and "Weight Max (kg)" fields, so you can narrow the reel list to a specific weight range alongside the existing status/vendor/type/size/date filters.
+- **Send to Production:** The reel-selection filter panel now has the same Weight Min/Max (kg) fields, filtering the live reel list instantly like the other filters on that page.
+
+---
+
+## 2026-08-18
+
+### Data correction: reel vendor updated
+Reels **107400** and **107404** were recorded under the wrong vendor (PPM). Corrected to **JUJA PULP**. This was a direct database correction (not a code change), logged in the system's audit trail under the admin account.
+
+---
+
+## 2026-07-11
+
+**Commits:** `b122184`
+
+### Approvals pagination no longer overflows on long histories
+The Approved and Rejected tabs on the Approvals page could grow to dozens or hundreds of pages, which used to render every page number in a row and break the layout. The pagination bar now shows a condensed set of page numbers (first page, last page, and a small window around the current page, with "…" for the gaps).
+
+---
+
 ## 2026-07-04
+
+**Commits:** `529e26d`, `c42db19`, `8956a92`, `22d562b`
 
 ### 1. Mark notifications as read — all user levels
 Every user (Administrator, Manager, Operator, Viewer) can now mark notifications as read in two ways:
@@ -121,5 +147,5 @@ A Reel ID search box has been added to the Filters section on the Inventory page
 
 ---
 
-*Last updated: 2026-07-04*  
+*Last updated: 2026-09-12*  
 *Repository: https://github.com/fitnessous-simbarfi/quickpack-inventory-system*

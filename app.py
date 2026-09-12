@@ -922,6 +922,8 @@ def reels():
     material_type_id = request.args.get('material_type_id')
     grade_id = request.args.get('grade_id')
     reel_width_filter = request.args.get('reel_width', '').strip()
+    weight_min = request.args.get('weight_min', '').strip()
+    weight_max = request.args.get('weight_max', '').strip()
     date_from = request.args.get('date_from')
     date_to = request.args.get('date_to')
     invoice_search = request.args.get('invoice_number', '').strip()
@@ -946,6 +948,10 @@ def reels():
         query = query.filter(Reel.grade_id == int(grade_id))
     if reel_width_filter:
         query = query.filter(Reel.reel_width == float(reel_width_filter))
+    if weight_min:
+        query = query.filter(Reel.current_weight >= float(weight_min))
+    if weight_max:
+        query = query.filter(Reel.current_weight <= float(weight_max))
     if invoice_search:
         query = query.filter(Reel.invoice_number.ilike(f'%{invoice_search}%'))
     if reel_id_search:
@@ -1024,7 +1030,7 @@ def reels():
     top5_gsm = [(int(r.gsm_value), int(r.count), float(r.total_weight or 0)) for r in top5_gsm_raw]
 
     # --- Filtered bar chart data (only when filters are active) ---
-    has_filters = any([status, vendor_id, material_type_id, grade_id, reel_width_filter, date_from, date_to, invoice_search, reel_id_search])
+    has_filters = any([status, vendor_id, material_type_id, grade_id, reel_width_filter, weight_min, weight_max, date_from, date_to, invoice_search, reel_id_search])
     filter_chart_data = None
     if has_filters and all_filtered:
         # Group ALL filtered reels by GSM for the bar chart (not just the current page)
