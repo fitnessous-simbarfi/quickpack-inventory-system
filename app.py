@@ -2477,6 +2477,61 @@ def edit_user(user_id):
     return render_template('edit_user.html', user=user)
 
 
+@app.route('/users/delete/<int:user_id>', methods=['POST'])
+@role_required('admin')
+def delete_user(user_id):
+    """Delete a user. Method: POST. Accessible to Administrators only."""
+    user = User.query.get_or_404(user_id)
+
+    if user.id == session['user_id']:
+        flash('You cannot delete your own account.', 'danger')
+        return redirect(url_for('users'))
+
+    if user.role == 'admin':
+        other_admins = User.query.filter(User.role == 'admin', User.id != user.id).count()
+        if other_admins == 0:
+            flash('Cannot delete the last administrator account.', 'danger')
+            return redirect(url_for('users'))
+
+    has_history = (
+        MaterialEntry.query.filter_by(entered_by=user.id).first() is not None
+        or Reel.query.filter_by(received_by=user.id).first() is not None
+        or ReelMovement.query.filter_by(performed_by=user.id).first() is not None
+        or AuditLog.query.filter_by(user_id=user.id).first() is not None
+        or PendingMasterData.query.filter(
+            db.or_(PendingMasterData.submitted_by == user.id, PendingMasterData.reviewed_by == user.id)
+        ).first() is not None
+    )
+
+    if has_history:
+        flash(
+            f'Cannot delete "{user.username}" — this user has existing activity records '
+            f'(entries, approvals or audit history). Deactivate the account instead to preserve the audit trail.',
+            'danger'
+        )
+        return redirect(url_for('users'))
+
+    try:
+        username = user.username
+        role = user.role
+
+        Notification.query.filter_by(user_id=user.id).delete()
+
+        db.session.delete(user)
+
+        # Log audit (recorded against the admin performing the deletion)
+        log_audit('DELETE', 'users', user_id,
+                 description=f'Deleted user: {username} ({role})')
+
+        db.session.commit()
+        flash(f'User "{username}" deleted successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting user: {str(e)}', 'danger')
+
+    return redirect(url_for('users'))
+
+
 # ============================================================================
 # USER PROFILE (self-service)
 # ============================================================================
