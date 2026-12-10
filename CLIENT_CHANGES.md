@@ -7,7 +7,10 @@ GitHub commit references for traceability.
 
 ## 2026-12-10
 
-**Commits:** `367e80f`, `7e18894`, `01f3905`, `1082f01`
+**Commits:** `367e80f`, `7e18894`, `01f3905`, `1082f01`, `c3ec648`
+
+### 5. GSM filter added to Reel Inventory
+The Filters panel on the Reels page now has a GSM dropdown (next to Reel Size), so you can filter the inventory list down to a specific paper grade directly, instead of scrolling to find it.
 
 ### 3. Delete User option — User Management (Admin only)
 The User Management page now has a "Delete" button next to each user, alongside Edit. Administrators can permanently remove a user account, with the following safeguards:
