@@ -2478,6 +2478,71 @@ def edit_user(user_id):
 
 
 # ============================================================================
+# USER PROFILE (self-service)
+# ============================================================================
+
+@app.route('/profile')
+@login_required
+def profile():
+    """View own profile: contact info, role, and password reset. Method: GET. Accessible to all logged-in roles."""
+    user = User.query.get_or_404(session['user_id'])
+    return render_template('profile.html', user=user)
+
+
+@app.route('/profile/contact', methods=['POST'])
+@login_required
+def update_profile_contact():
+    """Update own contact email. Method: POST. Accessible to all logged-in roles."""
+    user = User.query.get_or_404(session['user_id'])
+
+    old_email = user.email
+    new_email = (request.form.get('email') or '').strip()
+
+    user.email = new_email
+
+    log_audit('UPDATE', 'users', user.id,
+             old_value={'email': old_email},
+             new_value={'email': new_email},
+             description=f'{user.username} updated their own contact email')
+
+    db.session.commit()
+    flash('Contact details updated.', 'success')
+    return redirect(url_for('profile'))
+
+
+@app.route('/profile/password', methods=['POST'])
+@login_required
+def change_own_password():
+    """Reset own password after verifying the current one. Method: POST. Accessible to all logged-in roles."""
+    user = User.query.get_or_404(session['user_id'])
+
+    current_password = request.form.get('current_password') or ''
+    new_password = request.form.get('new_password') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if not user.check_password(current_password):
+        flash('Current password is incorrect.', 'danger')
+        return redirect(url_for('profile'))
+
+    if len(new_password) < 6:
+        flash('New password must be at least 6 characters.', 'danger')
+        return redirect(url_for('profile'))
+
+    if new_password != confirm_password:
+        flash('New password and confirmation do not match.', 'danger')
+        return redirect(url_for('profile'))
+
+    user.set_password(new_password)
+
+    log_audit('UPDATE', 'users', user.id,
+             description=f'{user.username} changed their own password')
+
+    db.session.commit()
+    flash('Password changed successfully.', 'success')
+    return redirect(url_for('profile'))
+
+
+# ============================================================================
 # APPROVAL WORKFLOW
 # ============================================================================
 
