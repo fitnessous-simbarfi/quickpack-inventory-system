@@ -7,9 +7,12 @@ GitHub commit references for traceability.
 
 ## 2026-12-10
 
-**Commits:** `7e18894`
+**Commits:** `367e80f`, `7e18894`
 
-### My Profile page — self-service password reset and contact info
+### 1. Live summary sidebar on Send to Production
+The static "Instructions" box on the Send to Production page has been replaced with a live Summary card. As you check reels, change the machine, or change the date, the sidebar now updates instantly to show the exact reels selected (ID, GSM, width, weight), the running total weight, the chosen machine, and the production date — so you can double-check the batch before submitting.
+
+### 2. My Profile page — self-service password reset and contact info
 Every user (Administrator, Manager, Operator, Viewer) now has a "My Profile" page, reachable from the user menu in the top-right corner.
 
 - **Account Details:** Shows your full name, username, and role (role is set by an administrator and cannot be changed from here).
