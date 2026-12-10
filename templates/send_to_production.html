@@ -11,10 +11,10 @@
     </div>
 </div>
 
+{% if available_reels %}
+<form method="POST" action="{{ url_for('send_to_production') }}" id="sendForm">
 <div class="row">
     <div class="col-lg-8">
-        {% if available_reels %}
-        <form method="POST" action="{{ url_for('send_to_production') }}" id="sendForm">
             <!-- Filters -->
             <div class="card mb-3">
                 <div class="card-header bg-info text-white">
@@ -113,7 +113,7 @@
                                                class="form-check-input reel-checkbox"
                                                data-weight="{{ reel.current_weight }}"
                                                data-id="{{ reel.reel_id_number }}"
-                                               onchange="updateSelectedCount()">
+                                               onchange="updateSelectedCount(); updateSummary();">
                                     </td>
                                     <td><strong>{{ reel.reel_id_number }}</strong></td>
                                     <td>{{ reel.vendor.name }}</td>
@@ -131,7 +131,10 @@
                     <span class="text-muted small"><span id="selectedCount">0</span> reel(s) selected</span>
                 </div>
             </div>
+    </div>
 
+    <div class="col-lg-4">
+        <div style="position: sticky; top: 1rem;">
             <!-- Machine / Production Line -->
             <div class="card mb-3">
                 <div class="card-header bg-secondary text-white">
@@ -143,13 +146,13 @@
                             Date Sent to Production <span class="text-danger">*</span>
                         </label>
                         <input type="date" class="form-control" id="production_date" name="production_date"
-                               value="{{ today }}" max="{{ today }}" required>
+                               value="{{ today }}" max="{{ today }}" required onchange="updateSummary()">
                         <div class="form-text">Defaults to today — change if recording a past send.</div>
                     </div>
                     <label for="machine_id" class="form-label">
                         Assign to Machine <span class="text-muted small">(optional — applies to all selected reels)</span>
                     </label>
-                    <select class="form-select" id="machine_id" name="machine_id">
+                    <select class="form-select" id="machine_id" name="machine_id" onchange="updateSummary()">
                         <option value="">— No machine assigned —</option>
                         {% for machine in machines %}
                         <option value="{{ machine.id }}">{{ machine.name }}{% if machine.line_number %} ({{ machine.line_number }}){% endif %}</option>
@@ -167,45 +170,37 @@
                 </div>
             </div>
 
-            <div class="d-flex justify-content-between">
-                <a href="{{ url_for('reels') }}" class="btn btn-secondary">
-                    <i class="bi bi-x-circle"></i> Cancel
-                </a>
-                <button type="button" class="btn btn-warning" onclick="confirmSend()">
-                    <i class="bi bi-box-arrow-right"></i> Send to Production
-                </button>
-            </div>
-        </form>
-        {% else %}
-        <div class="alert alert-warning">
-            <i class="bi bi-exclamation-triangle"></i> <strong>No reels available in inventory.</strong>
-            <p class="mb-0 mt-2">Add reels to inventory first before sending them to production.</p>
-        </div>
-        <a href="{{ url_for('add_reel') }}" class="btn btn-success">
-            <i class="bi bi-plus-circle"></i> Add New Reel
-        </a>
-        {% endif %}
-    </div>
-
-    <div class="col-lg-4">
-        <div class="card bg-light">
-            <div class="card-header">
-                <i class="bi bi-info-circle"></i> Instructions
-            </div>
-            <div class="card-body">
-                <ol class="small">
-                    <li>Use the search bar or filters to narrow down reels</li>
-                    <li>Check one or more reels to select them (or use "Select All Visible")</li>
-                    <li>Optionally choose the machine / production line</li>
-                    <li>Click "Send to Production" to confirm</li>
-                </ol>
-                <div class="alert alert-info mt-3 mb-0">
-                    <small>Selected reels will be marked as "In Production". Their weights remain unchanged until returned.</small>
+            <!-- Summary card -->
+            <div class="card border-warning" id="summaryCard">
+                <div class="card-header bg-warning text-dark">
+                    <i class="bi bi-calculator"></i> Summary
+                </div>
+                <div class="card-body" id="summaryBody">
+                    <p class="text-muted small mb-0">No reels selected yet. Check reels on the left to see them listed here.</p>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<div class="d-flex justify-content-between mt-3">
+    <a href="{{ url_for('reels') }}" class="btn btn-secondary">
+        <i class="bi bi-x-circle"></i> Cancel
+    </a>
+    <button type="button" class="btn btn-warning" onclick="confirmSend()">
+        <i class="bi bi-box-arrow-right"></i> Send to Production
+    </button>
+</div>
+</form>
+{% else %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle"></i> <strong>No reels available in inventory.</strong>
+    <p class="mb-0 mt-2">Add reels to inventory first before sending them to production.</p>
+</div>
+<a href="{{ url_for('add_reel') }}" class="btn btn-success">
+    <i class="bi bi-plus-circle"></i> Add New Reel
+</a>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
@@ -240,6 +235,7 @@ function filterReels() {
     document.getElementById('visibleCount').textContent = visible;
     document.getElementById('selectAll').checked = false;
     updateSelectedCount();
+    updateSummary();
 }
 
 function toggleSelectAll(master) {
@@ -250,11 +246,46 @@ function toggleSelectAll(master) {
         }
     });
     updateSelectedCount();
+    updateSummary();
 }
 
 function updateSelectedCount() {
     var count = document.querySelectorAll('.reel-checkbox:checked').length;
     document.getElementById('selectedCount').textContent = count;
+}
+
+function updateSummary() {
+    var checked = document.querySelectorAll('.reel-checkbox:checked');
+    if (checked.length === 0) {
+        document.getElementById('summaryBody').innerHTML =
+            '<p class="text-muted small mb-0">No reels selected yet. Check reels on the left to see them listed here.</p>';
+        return;
+    }
+
+    var machineSelect = document.getElementById('machine_id');
+    var machineLabel = machineSelect.options[machineSelect.selectedIndex].text;
+    var dateVal = document.getElementById('production_date').value;
+    var totalWeight = 0;
+
+    var html = '<ul class="list-unstyled mb-2 small">';
+    checked.forEach(function(cb) {
+        var row = cb.closest('tr');
+        var weight = parseFloat(row.dataset.weight) || 0;
+        totalWeight += weight;
+        var reelNum = row.querySelector('td:nth-child(2) strong').textContent;
+        var widthMm = row.dataset.width;
+        var gsm = row.dataset.gsm;
+        html += '<li><strong>' + reelNum + '</strong> — ' + gsm + ' GSM, ' + widthMm + ' mm'
+              + ' <span class="text-success">(' + Math.round(weight) + ' kg)</span></li>';
+    });
+    html += '</ul>';
+    html += '<div class="small border-top pt-2">';
+    html += '<strong>' + checked.length + '</strong> reel(s), total <strong>' + Math.round(totalWeight) + ' kg</strong><br>';
+    html += 'Machine: <strong>' + machineLabel + '</strong><br>';
+    html += 'Date: <strong>' + dateVal + '</strong>';
+    html += '</div>';
+
+    document.getElementById('summaryBody').innerHTML = html;
 }
 
 function confirmSend() {
