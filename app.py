@@ -616,6 +616,64 @@ def log_audit(action, table_name, record_id=None, old_value=None, new_value=None
         db.session.add(audit)
 
 
+def get_user_activity(user_id):
+    """Build a merged, newest-first activity timeline for one user.
+
+    Pulls together everything tied to that user's account across the
+    system (material entries, reel receipts, reel movements, master-data
+    approvals, and their own audit log rows) so an admin can review an
+    inactive user's full history in one place.
+    """
+    events = []
+
+    for entry in MaterialEntry.query.filter_by(entered_by=user_id).all():
+        events.append({
+            'timestamp': entry.created_at,
+            'type': 'Material Entry',
+            'description': f'Logged {entry.quantity} of {entry.material_type.name} on {entry.entry_date}'
+        })
+
+    for reel in Reel.query.filter_by(received_by=user_id).all():
+        events.append({
+            'timestamp': reel.created_at,
+            'type': 'Reel Received',
+            'description': f'Received reel {reel.reel_id_number} ({reel.initial_weight} kg) on {reel.date_received}'
+        })
+
+    for movement in ReelMovement.query.filter_by(performed_by=user_id).all():
+        events.append({
+            'timestamp': movement.timestamp,
+            'type': 'Reel Movement',
+            'description': f'{movement.movement_type} on Reel #{movement.reel_id} '
+                            f'({movement.weight_before} kg → {movement.weight_after} kg)'
+        })
+
+    for pmd in PendingMasterData.query.filter_by(submitted_by=user_id).all():
+        events.append({
+            'timestamp': pmd.created_at,
+            'type': 'Master Data Submitted',
+            'description': f'Submitted {pmd.data_type} "{pmd.name}" ({pmd.status})'
+        })
+
+    for pmd in PendingMasterData.query.filter(PendingMasterData.reviewed_by == user_id).all():
+        events.append({
+            'timestamp': pmd.reviewed_at,
+            'type': 'Master Data Reviewed',
+            'description': f'Reviewed {pmd.data_type} "{pmd.name}" → {pmd.status}'
+        })
+
+    for log in AuditLog.query.filter_by(user_id=user_id).all():
+        events.append({
+            'timestamp': log.timestamp,
+            'type': f'Audit: {log.action}',
+            'description': log.description or f'{log.action} on {log.table_name} #{log.record_id}'
+        })
+
+    events = [e for e in events if e['timestamp'] is not None]
+    events.sort(key=lambda e: e['timestamp'], reverse=True)
+    return events
+
+
 # ============================================================================
 # AUTHENTICATION ROUTES
 # ============================================================================
@@ -2363,9 +2421,10 @@ def delete_reel_width(width_id):
 @app.route('/users')
 @role_required('admin')
 def users():
-    """View all users (Admin only)"""
-    users_list = User.query.order_by(User.username).all()
-    return render_template('users.html', users=users_list)
+    """View all users, split into Active / Inactive tabs (Admin only)"""
+    active_users = User.query.filter_by(is_active=True).order_by(User.username).all()
+    inactive_users = User.query.filter_by(is_active=False).order_by(User.username).all()
+    return render_template('users.html', active_users=active_users, inactive_users=inactive_users)
 
 
 @app.route('/users/add', methods=['GET', 'POST'])
@@ -2530,6 +2589,37 @@ def delete_user(user_id):
         flash(f'Error deleting user: {str(e)}', 'danger')
 
     return redirect(url_for('users'))
+
+
+@app.route('/users/<int:user_id>/reactivate', methods=['POST'])
+@role_required('admin')
+def reactivate_user(user_id):
+    """Restore an inactive user's access. Method: POST. Accessible to Administrators only."""
+    user = User.query.get_or_404(user_id)
+
+    if user.is_active:
+        flash(f'"{user.username}" is already active.', 'warning')
+        return redirect(url_for('users'))
+
+    user.is_active = True
+
+    log_audit('UPDATE', 'users', user.id,
+             old_value={'is_active': False},
+             new_value={'is_active': True},
+             description=f'Reactivated user: {user.username}')
+
+    db.session.commit()
+    flash(f'User "{user.username}" reactivated.', 'success')
+    return redirect(url_for('users'))
+
+
+@app.route('/users/<int:user_id>/activity')
+@role_required('admin')
+def user_activity(user_id):
+    """View a user's full activity timeline (entries, approvals, audit history). Method: GET. Accessible to Administrators only."""
+    user = User.query.get_or_404(user_id)
+    events = get_user_activity(user_id)
+    return render_template('user_activity.html', user=user, events=events)
 
 
 # ============================================================================
