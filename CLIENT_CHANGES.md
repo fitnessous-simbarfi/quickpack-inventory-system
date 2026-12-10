@@ -7,7 +7,7 @@ GitHub commit references for traceability.
 
 ## 2026-12-10
 
-**Commits:** `367e80f`, `7e18894`, `01f3905`
+**Commits:** `367e80f`, `7e18894`, `01f3905`, `1082f01`
 
 ### 3. Delete User option — User Management (Admin only)
 The User Management page now has a "Delete" button next to each user, alongside Edit. Administrators can permanently remove a user account, with the following safeguards:
@@ -16,6 +16,15 @@ The User Management page now has a "Delete" button next to each user, alongside 
 - You cannot delete the last remaining Administrator account.
 - A user cannot be deleted if they have existing activity on record (material entries, reel receipts, reel movements, approval submissions, or audit history) — this protects the audit trail. Deactivate that user's account from Edit instead.
 - Every successful deletion is confirmed before submitting and recorded in the audit trail.
+
+### 4. User Management — Active / Inactive tabs and activity log
+Since users with existing activity can't be deleted (by design — see above), the User Management page now splits accounts into two tabs:
+
+- **Active:** the same list as before, with Edit and Delete.
+- **Inactive:** deactivated accounts, with three actions:
+  - **View Log** — opens a full activity timeline for that user (material entries, reel receipts, reel movements, master-data approvals, and audit history), newest first.
+  - **Reactivate** — restores the account's access immediately, logged in the audit trail.
+  - **Delete** — still available, but blocked the same way as on the Active tab if the user has activity on record.
 
 ### 1. Live summary sidebar on Send to Production
 The static "Instructions" box on the Send to Production page has been replaced with a live Summary card. As you check reels, change the machine, or change the date, the sidebar now updates instantly to show the exact reels selected (ID, GSM, width, weight), the running total weight, the chosen machine, and the production date — so you can double-check the batch before submitting.
