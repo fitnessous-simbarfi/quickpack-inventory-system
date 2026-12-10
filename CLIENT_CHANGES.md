@@ -5,6 +5,21 @@ GitHub commit references for traceability.
 
 ---
 
+## 2026-12-10
+
+**Commits:** `7e18894`
+
+### My Profile page — self-service password reset and contact info
+Every user (Administrator, Manager, Operator, Viewer) now has a "My Profile" page, reachable from the user menu in the top-right corner.
+
+- **Account Details:** Shows your full name, username, and role (role is set by an administrator and cannot be changed from here).
+- **Contact Information:** Update your own email address at any time.
+- **Reset Password:** Change your own password by entering your current password plus a new one (minimum 6 characters, with confirmation).
+
+Both actions are recorded in the audit trail, same as changes made by an administrator.
+
+---
+
 ## 2026-09-12
 
 ### Filter by weight added — Inventory and Send to Production
